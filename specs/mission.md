@@ -1,0 +1,70 @@
+# Mission
+
+**a2a-practise** is a public learning lab for the Agent2Agent (A2A) protocol, for its owner (a
+protocol-implementation engineer who thinks from first principles) and for anyone who wants to
+understand A2A below the SDKs. It lets a learner see every exchange between A2A clients and a real
+pinned agent, predict it, record it, and explain it against the normative spec and the source on
+both sides. Success is measured in learning value: a reader who follows the lessons can predict,
+read and explain every message, and can check that claim against the running system. Lessons
+assume JSON, HTTP, a terminal and reading Python; nothing about A2A or JSON-RPC.
+
+It follows the spec-driven method of `agent-clinic/SDD-FIELD-GUIDE.md` (the same method as the
+sister repo `mcps-practise`), sized as a small project (field guide §13): spec before code,
+binary exits, a dated decision register, seen-to-fail checks, one adversarial review per phase.
+
+## Stakeholder asks
+
+The owner's asks, verbatim (typos kept). Every requirement traces to one of these or to a dated
+register row.
+
+- **A1** (2026-12-18): "I want you to see the way the sister repo mcps-practise is organized , how it started , what is its purpose , how it progressed , with respect to the mcp protocol , and plan doing the same for a2a protocol ( https://a2a-protocol.org/latest/#explore-further) in this repo. Use any learnings in the mentioned sister repos history for doing better here if possible"
+- **A2** (2026-12-18): "you do not have to use the same programming language as is used in the sister repo. use whateveer best serves the objectives of learning a2a handson , mentioning this explicitly just in case if it is not clear to you as a meta lesson"
+- **A3** (2026-12-18): "repo name let it remain what it is. yes it is public on github with mit license. not sure about docker , decide based on the value of learning and alignment with this project objectives"
+- **A4** (2026-12-18): "make sure you are using the spec driven development , are you?"
+- **A5** (2026-12-18): "i do , i also want to have specific handoff and pickup skill for this repo" (answering whether the phase 0 spec is approved and may be committed)
+
+## Domain nouns
+
+These nine nouns are the whole system; anything that touches none of them is out of scope until a
+spec says otherwise.
+
+1. **Agent card**: the agent's self-description, fetched from `/.well-known/agent-card.json`.
+2. **Binding**: JSON-RPC, HTTP+JSON or gRPC, the three ways one operation reaches the wire.
+3. **Exchange**: one request and its reply, or one stream, or one webhook delivery, as recorded.
+4. **Task**: the unit of work, with its lifecycle states, `contextId`, messages and artifacts.
+5. **Reference agent**: the pinned, deterministic agent the lessons talk to (no LLM).
+6. **Client**: the learner's curl, the lab's raw client, or an SDK client.
+7. **Tap**: the recorder between client and agent (and in front of the push webhook).
+8. **Trace**: the recording a tap writes, on the learner's machine only.
+9. **Lesson**: a runnable walk through one part of the protocol, with its walkthrough notes.
+
+## Non-goals
+
+- Building an agent or client anyone would ship, or any LLM-backed agent.
+- A2A versions other than 1.0 (pinned v1.0.1), except the 0.3 era diff of phase 7.
+- Agent frameworks (ADK, LangGraph and the like), registries, gateways, and experimental
+  extensions not in the pinned spec.
+- Committing run output of any kind: traces, TCK reports and logs stay on the machine that made
+  them (lesson from the sister repo's A5).
+- Hosting anything on a network interface: everything listens on 127.0.0.1.
+
+## Decision register
+
+Append-only. Rows are at most three lines. "Plan rev 2" (`audits/plan-rev2.md`) is the reviewed
+plan the owner approved with "go ahead" on 2026-12-18. Its adversarial review (Opus, high;
+`audits/plan-review.md`) found 1 blocker, 5 majors and 8 minors, all folded in.
+
+| Date | Id | Decision | Source |
+| --- | --- | --- | --- |
+| 2026-12-18 | R1 | Spec-driven per the field guide; constitution = this file, `roadmap.md`, `tech-stack.md`. | A1, A4 |
+| 2026-12-18 | R2 | Lab language Python 3.12 (one uv lockfile, `a2a-sdk` 1.4.1); curl in lessons 01-03; no Go written by the lab. Reason: the Python SDK covers all three bindings and a 0.3 compat layer, and the TCK and samples are Python. | A2; plan rev 2 |
+| 2026-12-18 | R3 | Reference agent: a lab launcher running the TCK's own deterministic agent logic (`vendor/tck/sut/a2a-python/sut_agent.py`, `TckAgentExecutor`), on 127.0.0.1, with a card URL that can point at the tap. | A1; phase 0 D2 |
+| 2026-12-18 | R4 | The TCK runs from a pinned commit in its own uv project on Python 3.15 (it requires >=3.15). | plan rev 2 (review B1) |
+| 2026-12-18 | R5 | No Docker. The phase 6 interop peer is an a2a-go agent built from pinned source, so its code can be read and cited; Docker image only if Go install stalls the learner walks. | A3 |
+| 2026-12-18 | R6 | Core lab = phases 0-3; phases 4-7 each need an explicit owner go/no-go. | plan rev 2 (review M5) |
+| 2026-12-18 | R7 | No final pass: every phase closes complete. If a phase overruns, cut its scope; never defer its close obligations. | A1 (sister repo phase 8) |
+| 2026-12-18 | R8 | Review profile and its lean fallback are fixed in `tech-stack.md` before phase 1 and change only by a new row. | A1 (sister repo renegotiated twice) |
+| 2026-12-18 | R9 | Repository stays `a2a-practise`, public on GitHub, MIT licence. | A3 |
+| 2026-12-18 | R10 | No automated provenance gate (the sister's G1 matched words, not meaning); the phase reviewer checks provenance. | A1 |
+| 2026-12-18 | R11 | Owner approved the constitution and the phase 0 spec (`specs/phases/00-setup/`); phase 0 may be built. | A5 |
+| 2026-12-18 | R12 | Repo skills `a2a-handoff` and `a2a-pickup` (`.claude/skills/`); the resume pointer stays in private memory, not in this public repo; it also keeps the cost log that phase Results cite. | A5 |

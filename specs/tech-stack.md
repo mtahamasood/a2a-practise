@@ -1,0 +1,59 @@
+# Tech stack
+
+Locked choices. Changing a row means a register row in `mission.md` first, with its reason.
+
+| Area | Choice | Why |
+| --- | --- | --- |
+| Lab language | Python 3.12, uv, one `uv.lock` | R2: the official SDK and the TCK are Python; one toolchain keeps one set of gates. |
+| SDK | `a2a-sdk` 1.4.1 from PyPI, extras `http-server`, `grpc` | Reference implementation of all three bindings. |
+| Spec | `vendor/spec`: submodule `a2aproject/A2A` at tag `v1.0.1` (`3303592`) | The normative `specification/a2a.proto`, offline, citable. |
+| Conformance | `vendor/tck`: submodule `a2aproject/a2a-tck` at `5e6f37c`, its own uv project on Python 3.15 | R4. |
+| Reference agent | `labagent/` launcher + the TCK's `TckAgentExecutor`, unchanged | R3. |
+| Tests | stdlib `unittest`; ruff; mypy `--strict` | No test framework to learn; same as the sister repo, where it worked. |
+| CI | GitHub Actions, `scripts/gate.sh` as the only entry point | Local and CI run the same thing. |
+| Interop peer (phase 6) | a2a-go at a pinned tag, built with a pinned Go toolchain | R5. |
+
+## Gates
+
+`scripts/gate.sh` runs every gate; CI runs `scripts/gate.sh`. A gate is added in the phase whose
+rule first needs it, together with a test that shows it failing.
+
+- **G1** lint (ruff) and **G2** types (mypy `--strict`) over the lab's own code.
+- **G3** unit tests. **G4** end-to-end tests against the real reference agent.
+- **G5** conformance: the TCK at `--level must --transport jsonrpc` against the reference agent.
+- **G6** no run output tracked: nothing under `runs/`, no TCK report, no home-directory path or
+  secret-shaped string in tracked files; also a pre-push hook.
+- **G7** named checks exist: every check a validation row names exists in the tree.
+- Later: citations resolve (phase 1), runnable lesson blocks print what the lesson says (phase 1),
+  frame schema check (phase 2).
+
+## Review profile (R8)
+
+Per phase, fixed before phase 1:
+
+- One adversarial review round on the phase's new code and docs, by a different model from the
+  builder, reproducing each defect before rating it. Budget: at most a quarter of the phase's effort.
+- Seen-to-fail: each C row marked *claim* is broken once by a hand-applied mutation and seen to
+  fail; one line per row in the Result. No mutation tool, and no mutation testing of the lab's own
+  tooling.
+- About 15 C rows per phase at most.
+- Learner walk: a fresh agent with no project context follows the new lesson from the README in a
+  clean clone; its list of stalls and wrong answers is committed, its log is not.
+- Owner check: 15 minutes, explain one exchange, change one thing and predict, debug one fault.
+
+**Lean fallback**, triggered when the 5-hour usage passes 75% during a phase or the phase runs 50%
+over its estimate: the review reads the diff without reproducing minor findings, and the learner
+walk covers the new lesson only. Everything else on the close list still happens (R7).
+
+## Laws (earned in the sister repo)
+
+- **Timing-free tests.** Wait for the event, never `sleep` for it; never accept two orders when
+  the protocol fixes one, and never assume an order the protocol does not fix (across channels).
+- **One heavy run at a time.** Gate, TCK and e2e runs take one shared lock once agents work in
+  parallel (4 CPUs, 7 GB).
+- **Citations** take the form `root:path "fragment"`, with an optional `:line` as a hint only; a
+  re-anchor tool finds the fragment again after a re-pin.
+- **Tests check structure, not prose**: expect blocks, anchors, and answer keys kept in data files;
+  no test searches a lesson for a phrase.
+- **Loopback only**: every listener binds 127.0.0.1.
+- **A phase closes on CI**: a local green gate is not a close; the Result cites the passed run ID.
