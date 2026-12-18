@@ -1,121 +1,163 @@
 # Phase 0 — Setup and charter: requirements
 
-Facts about upstream were read on 2026-12-18 from the pinned sources named in `tech-stack.md`.
+Facts about upstream were read on 2026-12-18 from the pinned sources named in `tech-stack.md`, and
+the ones marked *(run)* were reproduced by the spec review (`audits/spec-review-phase-00.md`).
 
 ## Objective
 
-From a fresh clone, one command prepares everything, and the owner can start the reference agent
-and run the official conformance kit against it, with nothing listening beyond 127.0.0.1 and
-nothing a run produces reaching git. No lesson yet: this phase makes lessons possible and measures
-what a phase costs, so phases 1-3 can be sized from evidence.
+From a `git clone --recurse-submodules`, one command prepares everything, and the owner can start
+the reference agent and run the official conformance kit against it, with nothing listening beyond
+127.0.0.1, nothing written inside `vendor/`, and nothing a run produces reaching git. No lesson
+yet: this phase makes lessons possible and measures what a phase costs, so phases 1-3 can be
+sized from evidence.
 
 ## Scope
 
 In: pins and layout (D1), the reference-agent launcher (D2), bootstrap (D3), gates G1-G7 (D4),
-CI (D5), the gRPC capture measurement (D6), repo hygiene (D7), the cost record (D8).
-Out: the tap and any lesson (phase 1); HTTP+JSON and gRPC serving (phase 4); push notifications
-(phase 3); the raw client (phase 3).
+CI (D5), repo hygiene (D7), the cost record (D8). Out: the tap and any lesson (phase 1);
+HTTP+JSON and gRPC serving, and the gRPC capture spike (phase 4, R17); push notifications and the
+raw client (phase 3).
 
 ### D1 — Pins and layout
 
-`vendor/spec` is a submodule of `a2aproject/A2A` at tag `v1.0.1` (commit `3303592588e3`);
-`vendor/tck` is a submodule of `a2aproject/a2a-tck` at `5e6f37c2d38e` (main, 2026-11-18; the TCK has
-no releases). `pyproject.toml` pins `a2a-sdk[http-server,grpc]==1.4.1`, `.python-version` is `3.12`,
-and `uv.lock` is committed. The lab's code lives in `labagent/` (this phase), `tests/`, `scripts/`
-and `tools/`. Git ignores `runs/`, `.venv/` and `.tck-venv/`.
+- `vendor/spec`: submodule `a2aproject/A2A` at tag `v1.0.1` (commit `3303592588e3`).
+- `vendor/tck`: submodule `a2aproject/a2a-tck` at `5e6f37c2d38e` (main, 2026-11-18; no releases).
+- `pyproject.toml`: `a2a-sdk[http-server,grpc]==1.4.1` and `uvicorn==0.58.0` (the executor file
+  imports it; the `http-server` extra does not bring it, *(run)*); a uv dev group pinning `ruff`
+  and `mypy`. `.python-version` is `3.12`; `uv.lock` is committed.
+- The lab's code lives in `labagent/`, `tests/`, `scripts/` and `tools/`. Git ignores `runs/`,
+  `.venv/` and `.tck-venv/` (both venvs at the repo root).
 
 *Rejected:* installing the SDK from a submodule, since the lab teaches the released package
-learners will use; it is cited from the installed tree. *Source:* R2, R4.
+learners will use; it is cited from the installed tree. *Source:* R2, R13.
 
 ### D2 — The reference-agent launcher
 
-`python -m labagent --port <p> [--public-url <u>]` loads `TckAgentExecutor` from
-`vendor/tck/sut/a2a-python/sut_agent.py` by file path, unchanged. It serves it with the SDK's
-`DefaultRequestHandler` and an in-memory task store: JSON-RPC at `/` and the card at
-`/.well-known/agent-card.json`, on 127.0.0.1 only. Its card names the lab, declares
-`streaming: true` and `pushNotifications: false`, and one interface: `JSONRPC`, protocol version
-`1.0`, URL `--public-url` (default `http://127.0.0.1:<p>`). Phase 1 points `--public-url` at the
-tap. When the socket accepts connections it prints one line, `ready <url>`, on stdout, and tests
-and scripts wait for that line, never for a time. SIGINT and SIGTERM stop it with exit 0.
+`python -m labagent --port <p> [--public-url <u>]`:
+
+- Loads `TckAgentExecutor` from `vendor/tck/sut/a2a-python/sut_agent.py` by file path, unchanged
+  (its only import-time effect is `logging.basicConfig(INFO)` on stderr, *(run)*).
+- Serves it with the SDK's `DefaultRequestHandler(validate_input_modes=True)` and an in-memory
+  task store: JSON-RPC at `/`, the card at `/.well-known/agent-card.json`, on 127.0.0.1 only.
+  Without `validate_input_modes=True`, TCK test CORE-SEND-003 fails *(run)*.
+- Card: names the lab; `streaming: true`, `pushNotifications: false`;
+  `defaultInputModes` and `defaultOutputModes` `["text/plain"]`; one interface, `JSONRPC`,
+  protocol version `1.0`, URL `--public-url` (default: the bound address). Phase 1 points
+  `--public-url` at the tap.
+- `--port 0` picks a free port. Once the socket accepts connections it prints one line,
+  `ready http://127.0.0.1:<actual port>`, on stdout; callers wait for that line (at most 30 s),
+  never for a time.
+- SIGINT and SIGTERM stop it with exit 0. uvicorn on its own exits 143 on SIGTERM *(run)*, so the
+  launcher handles the signal itself and asks the server to exit.
 
 *Rejected:*
 - The samples' helloworld agent: it covers no task lifecycle, and its card is fixed at
   `127.0.0.1:9999`, so clients would bypass a tap.
-- Running `sut_agent.py` as is: it binds `0.0.0.0`, and one variable (`SUT_HOST`) sets both its
-  card URL and the port it binds, so its card cannot point at a tap.
-- Writing our own executor: it would duplicate a deterministic behaviour set that the TCK
-  maintains and that lessons can cite.
+- Running `sut_agent.py` as is: it binds `0.0.0.0`, and `SUT_HOST` sets both its card URL and its
+  port, so its card cannot point at a tap.
+- Writing our own executor: it would duplicate a deterministic behaviour set the TCK maintains and
+  lessons can cite.
 
 *Cost accepted:* behaviours are chosen by `messageId` prefix (`tck-complete-task`,
-`tck-input-required` and so on), which reads like a test kit; lesson 01 says so. The TCK's
-generated code is written against the SDK's main branch, so its fit with 1.4.1 is unproven until
-build step 2 (a stop point). *Source:* R3.
+`tck-input-required`, …), which reads like a test kit. One behaviour is broken on 1.4.1:
+`tck-message-response` returns `-32006 INVALID_AGENT_RESPONSE`, because the executor enqueues a
+Task before its Message *(run)*. R18 records it, and phase 1 decides how to show a Message reply.
+*Source:* R3, R18.
 
 ### D3 — Bootstrap
 
-`scripts/bootstrap.sh` (bash, `-h` prints usage) checks, in order, and stops at the first failure
-with a one-line reason:
-- `uv` is present;
-- both submodules are checked out at their pinned commits (it checks out nothing itself);
-- `uv sync --locked` succeeds for the lab;
-- `uv sync --locked` succeeds for the TCK on Python 3.15, with `UV_PROJECT_ENVIRONMENT=.tck-venv`
-  so that nothing is written inside the submodule.
+`scripts/bootstrap.sh` (bash; `-h` prints usage) assumes a clone made with
+`--recurse-submodules` and checks out nothing itself. It stops at the first failure with a
+one-line reason:
+
+1. `uv` is present.
+2. Both submodules are at their pinned commits; a missing one gets the hint
+   `git submodule update --init`.
+3. `uv sync --locked` succeeds for the lab.
+4. The TCK environment builds on Python 3.12 (R13):
+   `uv export --locked --no-dev --no-emit-project --project vendor/tck` into a temp file, then
+   `uv venv --python 3.12 "$ROOT/.tck-venv"`, then `uv pip install --python "$ROOT/.tck-venv" -r <file>`.
+   The paths are absolute, because a relative `UV_PROJECT_ENVIRONMENT` resolves inside the
+   submodule *(run)*.
 
 It then installs the pre-push hook (D7). Bootstrap is the only step that uses the network.
-*Source:* A1 (sister repo bootstrap), R4.
+*Source:* A1 (sister repo bootstrap), R13.
 
 ### D4 — Gates
 
-`scripts/gate.sh` runs G1-G7 (`tech-stack.md`) and exits non-zero on the first failing gate,
-naming it; `--list` prints the gates and the test modules in each. G5 runs `run_tck.py --level must
---transport jsonrpc` against a launcher it starts on a free port, writing the TCK's reports under
-`runs/<timestamp>-tck/`. G7 reads every `validation.md` and fails on a named check that does not
-exist. *Source:* R1, tech-stack gates.
+`scripts/gate.sh` runs G1-G7 (`tech-stack.md`) in order and exits non-zero at the first failing
+gate, naming it; `--list` prints the gates and the test modules in each.
+
+G5 works as follows:
+
+- It starts the launcher with `--port 0`, waits for its ready line, and stops it with a `trap` on
+  exit.
+- It runs pytest from `.tck-venv` with `vendor/tck` as the working directory, with the arguments
+  `run_tck.py` would build (cite `run_tck.py`): `tests/compatibility/`, `--sut-host=<url>`,
+  `--transport=jsonrpc`, `--media-type-spec-version=1.0.1`, `-m must`.
+- It adds: `-k 'not TestPushNotificationDelivery'` (R14), `-p no:cacheprovider`, and
+  `--junitxml`, `--html` and `--compatibility-report` paths under `runs/<timestamp>-tck/`. It sets
+  `PYTHONDONTWRITEBYTECODE=1`, so nothing is written inside `vendor/`. `run_tck.py` itself is not
+  used, because it creates `reports/` in the TCK tree.
+- It parses the junit file and fails on any failure or error, on any skip whose reason is not on
+  the allowlist in `tools/tck_skips.json`, and on fewer than 76 passes (R14).
+  The allowlist: transport not configured; push or `extendedAgentCard` not declared;
+  "Agent supports streaming"; required extension not declared.
+- While the TCK runs, it samples `/proc/net/tcp` and `/proc/net/tcp6` and fails on any listening
+  socket of its process tree that is not on 127.0.0.1 or ::1.
+
+G6 treats as a home-directory path any absolute `/home/<name>/` or `/Users/<name>/`; `~/` is
+allowed. G7 reads the C rows of every `validation.md` and fails on a named path, class or method
+that does not exist, and on a row naming nothing. *Source:* R1, R14, R15, tech-stack gates.
 
 ### D5 — CI
 
-`.github/workflows/ci.yml` runs on push and pull request: checkout with submodules, install a
-pinned uv, `scripts/bootstrap.sh`, `scripts/gate.sh`. On failure it uploads `runs/` as an artifact,
-so a red run can be read (the sister repo's CI could not be). The phase closes only on a passed run
-of `main` whose ID the Result cites. *Source:* A1 (sister repo CI red at phase 5-7 closes).
+`.github/workflows/ci.yml` runs on push and pull request: checkout with submodules, install uv
+0.13.7, `scripts/bootstrap.sh`, `scripts/gate.sh`, then a step that fails unless
+`git status --porcelain` is empty and `git -C vendor/<each> status --porcelain --ignored` is empty.
+On failure it uploads `runs/` as an artifact, so a red run can be read (the sister repo's could
+not be). Cache uv keyed on both lockfiles. The phase closes only on a passed run of `main` whose
+ID the Result cites. *Source:* A1 (sister repo CI red at phase 5-7 closes).
 
-### D6 — How gRPC will be recorded (measurement)
-
-Spike outside the tree (scratchpad, never committed): a relay built on grpcio's generic handlers
-sits between the SDK's gRPC client and a gRPC-serving copy of the reference agent, forwards one
-unary `SendMessage` and one server-streaming `SendStreamingMessage`, and records each message's
-bytes, decoded with classes generated from the pinned `a2a.proto` by `grpc_tools.protoc`. Result:
-works or does not; lines of code; any byte or ordering change seen. The decision is recorded as a
-register row: either the phase 4 tap records gRPC at message level, or gRPC moves to the backlog.
-*Source:* plan rev 2 (review M4).
+### D6 — Moved to phase 4 (R17)
 
 ### D7 — Repo hygiene
 
-`README.md` says what the lab is, its status, and how to set up. `CLAUDE.md` points agents to
-`specs/` and says that the specs govern. `.gitignore` covers `runs/`, `.venv/` and `.tck-venv/`.
-`scripts/install-pre-push.sh` installs a hook that runs G6 over the commits being pushed.
-*Source:* R9, the G6 law.
+`README.md` says what the lab is, its status, and how to set up (clone with
+`--recurse-submodules`, then bootstrap). `CLAUDE.md` points agents to `specs/`, says the specs
+govern, and names `/a2a-pickup` and `/a2a-handoff`. `scripts/install-pre-push.sh` installs a hook
+that runs G6 over the commits being pushed. *Source:* R9, R12, the G6 law.
 
 ### D8 — Cost record
 
-At close, the Result records: wall-clock hours, commits, agent runs, and the 5-hour and 7-day usage
-before and after. A register row then re-sizes phases 1-3, splitting any phase expected to exceed
-one usage window. *Source:* R6, plan rev 2 (review M5).
+At close, the Result copies the phase's lines from the cost log (R12): wall-clock hours, commits,
+agent runs, and the 5-hour and 7-day usage. A register row then re-sizes phases 1-3, splitting any
+phase expected to exceed one usage window. *Source:* R6.
 
 ## Build order
 
-1. D1 and D3 (pins, `pyproject.toml`, `uv.lock`, bootstrap), with D7's `.gitignore`.
-2. D2, test first: the e2e test fetches the card and sends a `tck-complete-task` message; then the
-   launcher. **Stop point** if `TckAgentExecutor` does not run on `a2a-sdk` 1.4.1.
-3. G5 with the TCK. **Stop point** if any MUST test fails: report the failing tests to the owner,
-   and change neither the TCK nor its executor.
-4. G1-G4, G6, G7 and `gate.sh`; each gate is seen failing once.
-5. D5: CI green on a branch, then on `main` after merge.
-6. D6 spike and its register row.
+1. D1 and D3 (pins, `pyproject.toml`, `uv.lock`, bootstrap), with the `.gitignore` from D1.
+2. D2, test first. The e2e test fetches the card, then sends every `messageId` prefix the
+   executor defines and compares each outcome (Task state, or error code) with
+   `tests/fixtures/prefix-outcomes.json`; then build the launcher. **Stop point** if any prefix
+   returns an SDK error not recorded in the register (R18 records `tck-message-response`).
+3. G5 with the TCK. **Stop point** if any MUST test fails or skips outside the allowlist: report
+   the tests to the owner, and change neither the TCK nor its executor.
+4. G1-G4, G6, G7 and `gate.sh`. Each claim row is seen failing once, recorded as one line:
+   `C<n> — <file>: <mutation> — <check that failed> — <commit>`.
+5. D5: CI green on a branch, then on `main` after the merge. Once, CI is seen red with its `runs/`
+   artifact downloaded and read (J3).
+6. D7 and D8.
 7. Review round, learner walk of the README's setup section, owner check, Result, D8 row, tag
-   `phase-00`.
+   `phase-00` (phases with a lesson take `lesson-NN`).
 
 ## Stop condition
 
 The phase stops at either stop point above, or if bootstrap cannot be made to pass from a clean
 clone on this machine.
+
+## Notes for phase 1 (found by the review, not phase 0 work)
+
+- Without an `A2A-Version` header, SDK 1.4.1 answers `-32009 VERSION_NOT_SUPPORTED` *(run)*. The
+  spec (§3.6.1) says a server assumes 0.3. That makes a good first Predict question for lesson 01.
+- The Message reply (R18) needs its own way into lesson 01.

@@ -1,33 +1,36 @@
 # Phase 0 — Setup and charter: validation
 
 The review profile is in `tech-stack.md`. Every C row names its checks in the form G7 reads:
-`` `tests/<file>.py::<Class>::<method>` ``, or a whole file under `tests/`, `scripts/` or `tools/`.
-*Claim* rows are seen failing once by a hand-applied mutation, recorded in the Result.
+`` `tests/<file>.py::<Class>::<method>` ``, or a tracked file path. *Claim* rows are seen failing
+once by a hand-applied mutation, recorded in the Result as
+`C<n> — <file>: <mutation> — <check that failed> — <commit>`.
 
 ## Claim code
 
-`labagent/` (bind address, card URL, ready line) and the checks behind G6 and G7.
+`labagent/` (bind address, card, ready line, signals) and the checks behind G5's verdict and
+listener sampling, G6 and G7 (R16).
 
 ## C. Correctness
 
 | Row | Claim | Checks | Claim? |
 | --- | --- | --- | --- |
-| C1 | Bootstrap stops with a one-line reason when a submodule is missing or at another commit, and writes nothing inside `vendor/` | `tests/test_bootstrap.py::PinTest::test_wrong_pin_stops`, `tests/test_bootstrap.py::PinTest::test_missing_submodule_stops`, `tests/test_bootstrap.py::PinTest::test_vendor_stays_clean` | yes |
-| C2 | The launcher listens on 127.0.0.1 only | `tests/test_labagent.py::BindTest::test_listens_on_loopback_only` | yes |
-| C3 | The card's one interface is `JSONRPC`, version `1.0`, at the given `--public-url`, defaulting to the bound address | `tests/test_labagent.py::CardTest::test_interface_url_is_public_url`, `tests/test_labagent.py::CardTest::test_default_url_is_bound_address` | yes |
-| C4 | `ready <url>` is printed only once the socket accepts, and SIGTERM stops the launcher with exit 0 | `tests/test_labagent.py::LifecycleTest::test_ready_line_after_accept`, `tests/test_labagent.py::LifecycleTest::test_sigterm_exits_zero` | yes |
-| C5 | End to end: the card is fetched, then a `tck-complete-task` message gets a Task in `TASK_STATE_COMPLETED` | `tests/test_e2e.py::ReferenceAgentTest::test_card_then_complete_task` | no (G4) |
-| C6 | The TCK at MUST level over JSON-RPC passes against the launcher, and its reports land under `runs/` | `tests/test_e2e.py::ConformanceTest::test_tck_must_jsonrpc_passes`, `scripts/gate.sh` | no (G5) |
-| C7 | G6 fails on a tracked file under `runs/`, a home-directory path, or a secret-shaped string, and passes this repository | `tests/test_no_run_output.py::NoRunOutputTest::test_tracked_run_file_fails`, `tests/test_no_run_output.py::NoRunOutputTest::test_home_path_fails`, `tests/test_no_run_output.py::NoRunOutputTest::test_secret_shape_fails`, `tests/test_no_run_output.py::NoRunOutputTest::test_repository_passes` | yes |
-| C8 | G7 fails on a row naming a missing file, class or method, and on a row naming nothing; it passes this file | `tests/test_check_claims.py::ClaimsTest::test_missing_target_fails`, `tests/test_check_claims.py::ClaimsTest::test_row_naming_nothing_fails`, `tests/test_check_claims.py::ClaimsTest::test_repository_passes` | yes |
-| C9 | After a full gate run, `git status --porcelain` is empty, submodules included | `tests/test_e2e.py::HygieneTest::test_gate_leaves_tree_clean` | no |
+| C1 | Bootstrap stops with a one-line reason when a submodule is missing or at another commit; after it, `git -C vendor/<each> status --porcelain --ignored` is empty | `tests/test_bootstrap.py::PinTest::test_wrong_pin_stops`, `tests/test_bootstrap.py::PinTest::test_missing_submodule_stops`, `tests/test_bootstrap.py::PinTest::test_vendor_stays_clean_with_ignored` | yes |
+| C2 | The launcher's listening socket's local address is 127.0.0.1, and a connection to the machine's non-loopback address on that port is refused | `tests/test_labagent.py::BindTest::test_socket_local_address_is_loopback`, `tests/test_labagent.py::BindTest::test_non_loopback_address_refused` | yes |
+| C3 | The card has one interface (`JSONRPC`, `1.0`) at the given `--public-url` (default: the bound address), `text/plain` input and output modes, streaming on and push off | `tests/test_labagent.py::CardTest::test_interface_url_is_public_url`, `tests/test_labagent.py::CardTest::test_default_url_is_bound_address`, `tests/test_labagent.py::CardTest::test_modes_and_capabilities` | yes |
+| C4 | `ready <url>` carries the actual port and appears only once the socket accepts; SIGTERM and SIGINT each stop the launcher with exit 0 | `tests/test_labagent.py::LifecycleTest::test_ready_line_after_accept`, `tests/test_labagent.py::LifecycleTest::test_sigterm_exits_zero`, `tests/test_labagent.py::LifecycleTest::test_sigint_exits_zero` | yes |
+| C5 | End to end: the card is fetched, and every `messageId` prefix gets the outcome in `tests/fixtures/prefix-outcomes.json` | `tests/test_e2e.py::ReferenceAgentTest::test_card_then_every_prefix`, `tests/fixtures/prefix-outcomes.json` | no (G4) |
+| C6 | G5 passes the TCK MUST run over JSON-RPC, and fails on a failure, on a skip off the allowlist, and on fewer than 76 passes | `tests/test_tck_verdict.py::VerdictTest::test_failure_fails`, `tests/test_tck_verdict.py::VerdictTest::test_unlisted_skip_fails`, `tests/test_tck_verdict.py::VerdictTest::test_too_few_passes_fails`, `tests/test_tck_verdict.py::VerdictTest::test_green_run_passes`, `tools/tck_skips.json` | yes |
+| C7 | G5's listener sampling fails on a socket listening on 0.0.0.0 and passes one on 127.0.0.1 | `tests/test_listeners.py::ListenerTest::test_wildcard_listener_fails`, `tests/test_listeners.py::ListenerTest::test_loopback_listener_passes` | yes |
+| C8 | G6 fails on a tracked file under `runs/`, a `/home/<name>/` path, or a secret-shaped string, and passes this repository | `tests/test_no_run_output.py::NoRunOutputTest::test_tracked_run_file_fails`, `tests/test_no_run_output.py::NoRunOutputTest::test_home_path_fails`, `tests/test_no_run_output.py::NoRunOutputTest::test_secret_shape_fails`, `tests/test_no_run_output.py::NoRunOutputTest::test_repository_passes` | yes |
+| C9 | G7 fails on a row naming a missing path, class or method, and on a row naming nothing; it passes this repository | `tests/test_check_claims.py::ClaimsTest::test_missing_target_fails`, `tests/test_check_claims.py::ClaimsTest::test_row_naming_nothing_fails`, `tests/test_check_claims.py::ClaimsTest::test_repository_passes` | yes |
+| C10 | The pre-push hook rejects a push whose commits add a file under `runs/` | `tests/test_pre_push.py::PrePushTest::test_runs_file_rejected` | no |
+| C11 | After bootstrap and the gate in CI, the work tree is clean and each submodule is clean including ignored files; a failed run uploads `runs/` | `.github/workflows/ci.yml` | no (a CI step, not a test inside the gate) |
 
 ## M. Measurements (recorded in the Result, not gates)
 
-- **M1** The D6 gRPC spike: works or not, lines of code, any byte or order change, and the
-  resulting register row.
-- **M2** Bootstrap from a fresh clone on this machine: wall time, and network-free after it.
-- **M3** The D8 cost record.
+- **M1** Bootstrap from a fresh clone on this machine: wall time. Then the full gate with the
+  network cut (`unshare -rn`, or the machine offline) passes.
+- **M2** The D8 cost record.
 
 ## J. Judgement
 
@@ -36,12 +39,14 @@ The review profile is in `tech-stack.md`. Every C row names its checks in the fo
 - **J2** Owner check, about 15 minutes. Explain what the reference agent does for three `messageId`
   prefixes, and why the card URL matters for a tap. Change the card's URL and predict what a client
   does. Debug one broken pin.
+- **J3** CI seen red once on a branch: the run ID, and what the downloaded `runs/` artifact showed.
 
 ## E. Not-done conditions
 
-Not done if: anything listens on a non-loopback interface; any run output is tracked; the TCK or
-its executor was edited to pass; a C row names a check that does not exist; or the Result cites no
-passed CI run of `main`.
+Not done if: anything listens on a non-loopback interface during the gate; any run output is
+tracked; anything is written inside `vendor/`; the TCK or its executor was edited to pass; a skip
+is allowed without an allowlist entry; a C row names a check that does not exist; or the Result
+cites no passed CI run of `main`.
 
 ## Result
 

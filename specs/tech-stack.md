@@ -5,12 +5,12 @@ Locked choices. Changing a row means a register row in `mission.md` first, with 
 | Area | Choice | Why |
 | --- | --- | --- |
 | Lab language | Python 3.12, uv, one `uv.lock` | R2: the official SDK and the TCK are Python; one toolchain keeps one set of gates. |
-| SDK | `a2a-sdk` 1.4.1 from PyPI, extras `http-server`, `grpc` | Reference implementation of all three bindings. |
+| SDK | `a2a-sdk` 1.4.1 from PyPI, extras `http-server`, `grpc`; `uvicorn` 0.58.0 | Reference implementation of all three bindings; uvicorn serves the launcher. |
 | Spec | `vendor/spec`: submodule `a2aproject/A2A` at tag `v1.0.1` (`3303592`) | The normative `specification/a2a.proto`, offline, citable. |
-| Conformance | `vendor/tck`: submodule `a2aproject/a2a-tck` at `5e6f37c`, its own uv project on Python 3.15 | R4. |
+| Conformance | `vendor/tck`: submodule `a2aproject/a2a-tck` at `5e6f37c`, own venv `.tck-venv` on Python 3.12 from `uv export --locked` | R13. |
 | Reference agent | `labagent/` launcher + the TCK's `TckAgentExecutor`, unchanged | R3. |
 | Tests | stdlib `unittest`; ruff; mypy `--strict` | No test framework to learn; same as the sister repo, where it worked. |
-| CI | GitHub Actions, `scripts/gate.sh` as the only entry point | Local and CI run the same thing. |
+| CI | GitHub Actions, uv 0.13.7, `scripts/gate.sh` as the only entry point | Local and CI run the same thing. |
 | Interop peer (phase 6) | a2a-go at a pinned tag, built with a pinned Go toolchain | R5. |
 
 ## Gates
@@ -20,7 +20,8 @@ rule first needs it, together with a test that shows it failing.
 
 - **G1** lint (ruff) and **G2** types (mypy `--strict`) over the lab's own code.
 - **G3** unit tests. **G4** end-to-end tests against the real reference agent.
-- **G5** conformance: the TCK at `--level must --transport jsonrpc` against the reference agent.
+- **G5** conformance: the TCK's MUST tests over JSON-RPC against the reference agent, with a skip
+  allowlist and a minimum pass count (R14), and no non-loopback listener while it runs.
 - **G6** no run output tracked: nothing under `runs/`, no TCK report, no home-directory path or
   secret-shaped string in tracked files; also a pre-push hook.
 - **G7** named checks exist: every check a validation row names exists in the tree.
@@ -34,8 +35,7 @@ Per phase, fixed before phase 1:
 - One adversarial review round on the phase's new code and docs, by a different model from the
   builder, reproducing each defect before rating it. Budget: at most a quarter of the phase's effort.
 - Seen-to-fail: each C row marked *claim* is broken once by a hand-applied mutation and seen to
-  fail; one line per row in the Result. No mutation tool, and no mutation testing of the lab's own
-  tooling.
+  fail; one line per row in the Result. Gate checks count as claim code (R16); no mutation tool.
 - About 15 C rows per phase at most.
 - Learner walk: a fresh agent with no project context follows the new lesson from the README in a
   clean clone; its list of stalls and wrong answers is committed, its log is not.

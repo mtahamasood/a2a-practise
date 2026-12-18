@@ -22,6 +22,7 @@ register row.
 - **A3** (2026-12-18): "repo name let it remain what it is. yes it is public on github with mit license. not sure about docker , decide based on the value of learning and alignment with this project objectives"
 - **A4** (2026-12-18): "make sure you are using the spec driven development , are you?"
 - **A5** (2026-12-18): "i do , i also want to have specific handoff and pickup skill for this repo" (answering whether the phase 0 spec is approved and may be committed)
+- **A6** (2026-12-18): "yes" (answering whether the amended phase 0 spec, after its review, is approved and may be committed)
 
 ## Domain nouns
 
@@ -68,3 +69,10 @@ plan the owner approved with "go ahead" on 2026-12-18. Its adversarial review (O
 | 2026-12-18 | R10 | No automated provenance gate (the sister's G1 matched words, not meaning); the phase reviewer checks provenance. | A1 |
 | 2026-12-18 | R11 | Owner approved the constitution and the phase 0 spec (`specs/phases/00-setup/`); phase 0 may be built. | A5 |
 | 2026-12-18 | R12 | Repo skills `a2a-handoff` and `a2a-pickup` (`.claude/skills/`); the resume pointer stays in private memory, not in this public repo; it also keeps the cost log that phase Results cite. | A5 |
+| 2026-12-18 | R13 | Amends R4: the TCK env is built on Python 3.12 from `uv export --locked` (works; on 3.15 its lock compiles grpcio from C++ for 8+ min). Watch for TCK code needing 3.13+. | spec review M5 |
+| 2026-12-18 | R14 | G5 excludes `TestPushNotificationDelivery` (its webhook binds 0.0.0.0; it skips anyway with push off) and fails on skips outside an allowlist or fewer than 76 passes. | spec review B1, M2 |
+| 2026-12-18 | R15 | G6 and G7 are built in phase 0, before their rule is first broken here (field guide §13), because both rules were broken in the sister repo (run output, a C row naming unwritten tests). | spec review m6 |
+| 2026-12-18 | R16 | Gate checks (G5 verdict and listener sampling, G6, G7) are claim code: seen failing once like any claim row. Still no mutation tool on the lab's tooling. Amends `tech-stack.md`. | spec review m5 |
+| 2026-12-18 | R17 | The gRPC capture spike moves from phase 0 to the start of phase 4; phase 4's go/no-go may include a one-hour spike. | spec review m8 |
+| 2026-12-18 | R18 | Known defect: on `a2a-sdk` 1.4.1 the executor's `tck-message-response` returns `-32006` (Task enqueued before its Message). Phase 0 records it; phase 1's spec decides how lesson 01 shows a Message reply. | spec review M3 |
+| 2026-12-18 | R19 | Owner approved the amended phase 0 spec (R13-R18 folded in); phase 0 may be built. | A6 |
