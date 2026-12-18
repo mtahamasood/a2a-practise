@@ -1,0 +1,44 @@
+{
+  "test-resubscribe-message-id": {
+    "state": "TASK_STATE_COMPLETED"
+  },
+  "tck-stream-artifact-text": {
+    "state": "TASK_STATE_COMPLETED"
+  },
+  "tck-stream-artifact-file": {
+    "state": "TASK_STATE_COMPLETED"
+  },
+  "tck-stream-ordering-001": {
+    "state": "TASK_STATE_COMPLETED"
+  },
+  "tck-artifact-file-url": {
+    "state": "TASK_STATE_COMPLETED"
+  },
+  "tck-message-response": {
+    "error": -32006
+  },
+  "tck-input-required": {
+    "state": "TASK_STATE_INPUT_REQUIRED"
+  },
+  "tck-complete-task": {
+    "state": "TASK_STATE_COMPLETED"
+  },
+  "tck-artifact-text": {
+    "state": "TASK_STATE_COMPLETED"
+  },
+  "tck-artifact-file": {
+    "state": "TASK_STATE_COMPLETED"
+  },
+  "tck-artifact-data": {
+    "state": "TASK_STATE_COMPLETED"
+  },
+  "tck-stream-001": {
+    "state": "TASK_STATE_COMPLETED"
+  },
+  "tck-stream-002": {
+    "state": "TASK_STATE_COMPLETED"
+  },
+  "tck-stream-003": {
+    "state": "TASK_STATE_COMPLETED"
+  }
+}

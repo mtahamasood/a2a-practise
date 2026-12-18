@@ -1,0 +1,124 @@
+"""C2-C4: the reference-agent launcher's bind address, card, ready line and signals."""
+
+import os
+import signal
+import socket
+import unittest
+from pathlib import Path
+
+from tests.launcher import LIMIT_S, Launcher
+
+LISTEN = "0A"
+
+
+def listening_addresses(pid: int) -> list[tuple[str, int]]:
+    """(hex local address, port) of every TCP socket `pid` listens on, IPv4 and IPv6."""
+    inodes = set()
+    for descriptor in Path(f"/proc/{pid}/fd").iterdir():
+        target = os.readlink(descriptor)
+        if target.startswith("socket:["):
+            inodes.add(target.removeprefix("socket:[").removesuffix("]"))
+    found = []
+    for table in ("/proc/net/tcp", "/proc/net/tcp6"):
+        for row in Path(table).read_text().splitlines()[1:]:
+            fields = row.split()
+            if fields[3] == LISTEN and fields[9] in inodes:
+                address, port = fields[1].split(":")
+                found.append((address, int(port, 16)))
+    return found
+
+
+def non_loopback_address() -> str | None:
+    """The IPv4 address this machine would send from. Nothing is sent to find it."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("192.0.2.1", 9))  # TEST-NET-1, RFC 5737
+        except OSError:
+            return None
+        address: str = probe.getsockname()[0]
+    return None if address.startswith("127.") else address
+
+
+class LauncherTest(unittest.TestCase):
+    def launch(self, *args: str) -> Launcher:
+        launcher = Launcher(*args)
+        self.addCleanup(launcher.stop)
+        return launcher
+
+
+class BindTest(LauncherTest):
+    def test_socket_local_address_is_loopback(self) -> None:
+        launcher = self.launch()
+        # /proc prints 127.0.0.1 in the machine's byte order.
+        loopback = "0100007F"
+        self.assertEqual(
+            listening_addresses(launcher.process.pid), [(loopback, launcher.port)]
+        )
+
+    def test_non_loopback_address_refused(self) -> None:
+        address = non_loopback_address()
+        if address is None:
+            self.skipTest("this machine has no non-loopback IPv4 address")
+        launcher = self.launch()
+        with self.assertRaises(ConnectionRefusedError):
+            socket.create_connection((address, launcher.port), timeout=LIMIT_S).close()
+
+
+class CardTest(LauncherTest):
+    def test_interface_url_is_public_url(self) -> None:
+        public = "http://127.0.0.1:1/through-a-tap"
+        card = self.launch("--port", "0", "--public-url", public).card()
+        self.assertEqual(
+            card["supportedInterfaces"],
+            [{"url": public, "protocolBinding": "JSONRPC", "protocolVersion": "1.0"}],
+        )
+
+    def test_default_url_is_bound_address(self) -> None:
+        launcher = self.launch()
+        self.assertEqual(
+            launcher.card()["supportedInterfaces"],
+            [
+                {
+                    "url": launcher.url,
+                    "protocolBinding": "JSONRPC",
+                    "protocolVersion": "1.0",
+                }
+            ],
+        )
+
+    def test_modes_and_capabilities(self) -> None:
+        card = self.launch().card()
+        self.assertIn("a2a-practise", card["name"])
+        self.assertEqual(card["defaultInputModes"], ["text/plain"])
+        self.assertEqual(card["defaultOutputModes"], ["text/plain"])
+        self.assertIs(card["capabilities"]["streaming"], True)
+        self.assertIs(card["capabilities"]["pushNotifications"], False)
+
+
+class LifecycleTest(LauncherTest):
+    def test_ready_line_after_accept(self) -> None:
+        launcher = self.launch()
+        # No retry: the line promises that the socket accepts now.
+        socket.create_connection(("127.0.0.1", launcher.port), timeout=LIMIT_S).close()
+        self.assertEqual(launcher.ready_line, f"ready http://127.0.0.1:{launcher.port}")
+        self.assertNotEqual(launcher.port, 0)
+        launcher.card()
+        # Logs, the access log included, belong on stderr.
+        _, rest = launcher.end(signal.SIGTERM)
+        self.assertEqual(rest, "")
+
+    def assert_exits_zero(self, signum: signal.Signals) -> None:
+        launcher = self.launch()
+        launcher.card()
+        code, _ = launcher.end(signum)
+        self.assertEqual(code, 0, launcher.errors())
+
+    def test_sigterm_exits_zero(self) -> None:
+        self.assert_exits_zero(signal.SIGTERM)
+
+    def test_sigint_exits_zero(self) -> None:
+        self.assert_exits_zero(signal.SIGINT)
+
+
+if __name__ == "__main__":
+    unittest.main()

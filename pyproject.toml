@@ -21,4 +21,4 @@ extend-exclude = ["vendor"]
 
 [tool.mypy]
 strict = true
-files = ["tests"]
+files = ["labagent", "tests"]
