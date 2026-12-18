@@ -1,0 +1,6 @@
+[submodule "vendor/spec"]
+	path = vendor/spec
+	url = https://github.com/a2aproject/A2A.git
+[submodule "vendor/tck"]
+	path = vendor/tck
+	url = https://github.com/a2aproject/a2a-tck.git
