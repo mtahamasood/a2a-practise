@@ -74,11 +74,17 @@ one-line reason:
 2. Both submodules are at their pinned commits; a missing one gets the hint
    `git submodule update --init`.
 3. `uv sync --locked` succeeds for the lab.
-4. The TCK environment builds on Python 3.12 (R13):
-   `uv export --locked --no-dev --no-emit-project --project vendor/tck` into a temp file, then
-   `uv venv --python 3.12 "$ROOT/.tck-venv"`, then `uv pip install --python "$ROOT/.tck-venv" -r <file>`.
+4. The TCK environment builds on Python 3.12 (R13, R20):
+   `uv venv --clear --python 3.12 "$ROOT/.tck-venv"`, then
+   `uv pip install --python "$ROOT/.tck-venv" --require-hashes -r "$ROOT/tools/tck-requirements.txt"`.
    The paths are absolute, because a relative `UV_PROJECT_ENVIRONMENT` resolves inside the
-   submodule *(run)*.
+   submodule *(run)*. `--clear` lets bootstrap be run again.
+
+   The committed file holds the TCK lock's exact versions with 3.12 hashes, and is regenerated at
+   every TCK re-pin: `uv export --locked --no-dev --no-emit-project --no-hashes --project vendor/tck -o <pins>`,
+   then `uv pip compile <pins> --universal --python-version 3.12 --generate-hashes -o tools/tck-requirements.txt`.
+   The TCK's own hashed export is not used: its lock resolves for Python 3.15 and later, so on 3.12
+   `grpcio`, `markupsafe` and `rpds-py` would build from source.
 
 It then installs the pre-push hook (D7). Bootstrap is the only step that uses the network.
 *Source:* A1 (sister repo bootstrap), R13.
