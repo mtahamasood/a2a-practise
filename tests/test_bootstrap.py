@@ -20,6 +20,7 @@ UNDER_TEST = (
     "uv.lock",
     ".python-version",
     ".gitignore",
+    "tools/tck-requirements.txt",
 )
 
 
@@ -122,8 +123,10 @@ class PinTest(unittest.TestCase):
                     aside.rename(self.lab / path)
 
     def test_vendor_stays_clean_with_ignored(self) -> None:
-        done = self.bootstrap()
-        self.assertEqual(done.returncode, 0, done.stderr)
+        # Twice: a second run must work over the environments the first one left.
+        for run in ("first run", "second run"):
+            done = self.bootstrap()
+            self.assertEqual(done.returncode, 0, f"{run}: {done.stderr}")
         self.assertTrue((self.lab / ".tck-venv" / "bin" / "pytest").exists())
         for path in SUBMODULES:
             with self.subTest(path):

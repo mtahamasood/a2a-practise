@@ -10,7 +10,7 @@ Prepare the lab from a `git clone --recurse-submodules`:
   1. check that uv is installed
   2. check that both submodules are at their pinned commits
   3. sync the lab's environment (.venv) from uv.lock
-  4. build the TCK's environment (.tck-venv, Python 3.12) from the TCK's lock
+  4. build the TCK's environment (.tck-venv, Python 3.12) from tools/tck-requirements.txt
 
 It checks out nothing itself. It is the only step that uses the network.
 USAGE
@@ -47,11 +47,9 @@ done
 
 uv sync --locked || die "uv sync --locked failed for the lab"
 
-requirements="$(mktemp)"
-trap 'rm -f "$requirements"' EXIT
-# Absolute paths: uv resolves a relative environment path inside the project, the submodule.
-uv export --locked --no-dev --no-emit-project --project "$ROOT/vendor/tck" \
-  --output-file "$requirements" >/dev/null || die "exporting the TCK's lock failed"
-uv venv --python 3.12 "$ROOT/.tck-venv" || die "creating .tck-venv failed"
-uv pip install --python "$ROOT/.tck-venv" -r "$requirements" ||
-  die "installing the TCK's requirements into .tck-venv failed"
+# Absolute paths: uv resolves a relative environment path inside a project.
+# --clear lets bootstrap be run again.
+uv venv --clear --python 3.12 "$ROOT/.tck-venv" || die "creating .tck-venv failed"
+# Not the TCK's own lock: its hashes would build some packages from source on 3.12 (R20).
+uv pip install --python "$ROOT/.tck-venv" --require-hashes -r "$ROOT/tools/tck-requirements.txt" ||
+  die "installing tools/tck-requirements.txt into .tck-venv failed"
