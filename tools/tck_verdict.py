@@ -1,4 +1,4 @@
-"""G5's verdict on the TCK's junit file (phase 0 D4, R14)."""
+"""G5's verdict on the TCK's junit file (phase 0 D4, R14, R22)."""
 
 import json
 import re
@@ -20,14 +20,28 @@ class Verdict:
     """Why the gate fails; empty when it passes."""
 
 
-def load_allowlist(path: Path) -> list[re.Pattern[str]]:
-    return [
-        re.compile(entry["pattern"])
-        for entry in json.loads(path.read_text())["allowed"]
-    ]
+@dataclass(frozen=True)
+class Allowlist:
+    patterns: list[re.Pattern[str]]
+    """Reasons accepted from any test."""
+    known_defects: set[tuple[str, str]]
+    """(test, reason) pairs, accepted only together."""
+
+    def accepts(self, test: str, reason: str) -> bool:
+        return (test, reason) in self.known_defects or any(
+            pattern.fullmatch(reason) for pattern in self.patterns
+        )
 
 
-def judge(junit: Path, allowed: list[re.Pattern[str]]) -> Verdict:
+def load_allowlist(path: Path) -> Allowlist:
+    data = json.loads(path.read_text())
+    return Allowlist(
+        [re.compile(entry["pattern"]) for entry in data["allowed"]],
+        {(entry["test"], entry["reason"]) for entry in data["known_defects"]},
+    )
+
+
+def judge(junit: Path, allowed: Allowlist) -> Verdict:
     """Fails on a failure or error, on an unlisted skip, and on too few passes."""
     passed = 0
     skipped: Counter[str] = Counter()
@@ -41,7 +55,7 @@ def judge(junit: Path, allowed: list[re.Pattern[str]]) -> Verdict:
         if skip is not None:
             reason = skip.get("message", "")
             skipped[reason] += 1
-            if not any(pattern.fullmatch(reason) for pattern in allowed):
+            if not allowed.accepts(name, reason):
                 problems.append(f"skip not on the allowlist: {name}: {reason}")
         elif not bad:
             passed += 1

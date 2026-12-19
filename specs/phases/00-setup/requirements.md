@@ -111,13 +111,14 @@ G5 works as follows:
 - It parses the junit file and fails on any failure or error, on any skip whose reason is not on
   the allowlist in `tools/tck_skips.json`, and on fewer than 76 passes (R14).
   The allowlist: transport not configured; push or `extendedAgentCard` not declared;
-  "Agent supports streaming"; required extension not declared.
+  "Agent supports streaming"; required extension not declared. It also holds the two known defects
+  of R22, each accepted only for that exact test with that exact reason.
 - While the TCK runs, it samples `/proc/net/tcp` and `/proc/net/tcp6` and fails on any listening
   socket of its process tree that is not on 127.0.0.1 or ::1.
 
 G6 treats as a home-directory path any absolute `/home/<name>/` or `/Users/<name>/`; `~/` is
 allowed. G7 reads the C rows of every `validation.md` and fails on a named path, class or method
-that does not exist, and on a row naming nothing. *Source:* R1, R14, R15, tech-stack gates.
+that does not exist, and on a row naming nothing. *Source:* R1, R14, R15, R22, tech-stack gates.
 
 ### D5 — CI
 

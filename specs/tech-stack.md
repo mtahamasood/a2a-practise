@@ -21,7 +21,7 @@ rule first needs it, together with a test that shows it failing.
 - **G1** lint (ruff) and **G2** types (mypy `--strict`) over the lab's own code.
 - **G3** unit tests. **G4** end-to-end tests against the real reference agent.
 - **G5** conformance: the TCK's MUST tests over JSON-RPC against the reference agent, with a skip
-  allowlist and a minimum pass count (R14), and no non-loopback listener while it runs.
+  allowlist and a minimum pass count (R14, R22), and no non-loopback listener while it runs.
 - **G6** no run output tracked: nothing under `runs/`, no TCK report, no home-directory path or
   secret-shaped string in tracked files; also a pre-push hook.
 - **G7** named checks exist: every check a validation row names exists in the tree.

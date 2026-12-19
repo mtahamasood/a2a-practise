@@ -27,14 +27,32 @@ UNLISTED = [
     "Agent card does not declare capabilities for: ['streaming']",
     "send_message failed: Transport 'grpc' not configured",
 ]
+# The known defects of R22, as the real run reported them: classname, name, reason.
+KNOWN_DEFECTS = [
+    (
+        "tests.compatibility.core_operations.test_artifacts.TestMessageResponse",
+        "test_returns_message_with_text_part[jsonrpc]",
+        (
+            "send_message failed: Received Message object in task mode. "
+            "Use TaskStatusUpdateEvent or TaskArtifactUpdateEvent instead."
+        ),
+    ),
+    (
+        "tests.compatibility.jsonrpc.test_error_codes.TestJsonRpcErrorCodeMappings",
+        "test_content_type_not_supported_error",
+        "Server did not return an error for wrong Content-Type",
+    ),
+]
 
 
-def case(name: str, child: str = "") -> str:
-    return f'<testcase classname="t" name={quoteattr(name)}>{child}</testcase>'
+def case(name: str, child: str = "", classname: str = "t") -> str:
+    names = f"classname={quoteattr(classname)} name={quoteattr(name)}"
+    return f"<testcase {names}>{child}</testcase>"
 
 
-def skip(reason: str) -> str:
-    return case(reason, f'<skipped type="pytest.skip" message={quoteattr(reason)} />')
+def skip(reason: str, name: str = "skipped", classname: str = "t") -> str:
+    child = f'<skipped type="pytest.skip" message={quoteattr(reason)} />'
+    return case(name, child, classname)
 
 
 def passes(count: int) -> list[str]:
@@ -64,6 +82,18 @@ class VerdictTest(unittest.TestCase):
                 verdict = self.verdict([*passes(MIN_PASSES), skip(reason)])
                 self.assertEqual(len(verdict.problems), 1)
                 self.assertIn(reason, verdict.problems[0])
+
+    def test_known_defect_needs_exact_test_and_reason(self) -> None:
+        for classname, name, reason in KNOWN_DEFECTS:
+            for label, skipped, problems in [
+                ("exact", skip(reason, name, classname), 0),
+                ("other class", skip(reason, name, "t"), 1),
+                ("other test", skip(reason, f"{name}x", classname), 1),
+                ("other reason", skip(f"{reason}x", name, classname), 1),
+            ]:
+                with self.subTest(name, case=label):
+                    verdict = self.verdict([*passes(MIN_PASSES), skipped])
+                    self.assertEqual(len(verdict.problems), problems)
 
     def test_too_few_passes_fails(self) -> None:
         self.assertEqual(MIN_PASSES, 76)
