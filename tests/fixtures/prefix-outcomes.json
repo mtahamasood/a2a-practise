@@ -40,5 +40,11 @@
   },
   "tck-stream-003": {
     "state": "TASK_STATE_COMPLETED"
+  },
+  "tck-stream-artifact-chunked": {
+    "error": -32006
+  },
+  "tck-reject-task": {
+    "error": -32603
   }
 }

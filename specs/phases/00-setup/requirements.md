@@ -59,10 +59,13 @@ learners will use; it is cited from the installed tree. *Source:* R2, R13.
   lessons can cite.
 
 *Cost accepted:* behaviours are chosen by `messageId` prefix (`tck-complete-task`,
-`tck-input-required`, …), which reads like a test kit. One behaviour is broken on 1.4.1:
-`tck-message-response` returns `-32006 INVALID_AGENT_RESPONSE`, because the executor enqueues a
-Task before its Message *(run)*. R18 records it, and phase 1 decides how to show a Message reply.
-*Source:* R3, R18.
+`tck-input-required`, …), which reads like a test kit. Three behaviours are broken on 1.4.1 *(run)*:
+- `tck-message-response` returns `-32006 INVALID_AGENT_RESPONSE`, because the executor enqueues a
+  Task before its Message (R18; phase 1 decides how to show a Message reply).
+- `tck-stream-artifact-chunked` returns `-32006`: its first chunk has `append=True` (R21, phase 3).
+- `tck-reject-task` returns `-32603`: it raises a bare `A2AError` (R21, phase 2).
+
+*Source:* R3, R18, R21.
 
 ### D3 — Bootstrap
 
