@@ -65,9 +65,21 @@ Seen to fail (each mutation applied by hand, then reverted):
 
 CI:
 
-- Green on `phase-00-setup` at `76adde8`: run 50538029801. A passed run of `main` is still needed.
+- Green on `phase-00-setup` at `76adde8`: run 50538029801.
+- Green on `main` at `ed982a9`: run 50539317915.
 - J3, seen red: run 50538717218, on a temporary branch (`bde1256`, since deleted) that added one
   failing problem to G5. The downloaded `runs` artifact held `agent.log`, `junitreport.xml`, the
   TCK's HTML report and both compatibility reports. The junit file showed 220 cases, no failures
   or errors and 144 skips, so the red came from the added line. The one traceback in `agent.log`
   was the R18 defect.
+
+D8, cost so far (copied from the cost log, R12; completed at close, with the re-sizing register row):
+
+| Date | Work | Hours | Commits | Agent runs | 5h usage | 7d usage |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-18 | charter and spec | ~1 session | `0d24806` | 2 research, 1 plan review | 10% to 18% | 36% to 37% |
+| 2026-12-18 | spec review and amendments | ~3 with the row above | `037764d` | 1 spec review | 18% to 42% | 37% to 40% |
+| 2026-12-19 | build steps 1-3 | ~1.5 (estimate) | 7, `fbfdb63`..`9aaf513` | 2 builders | 36% at start, window reset, 3% at end | 59% to 63% |
+| 2026-12-20 | build step 3 finished | not recorded | `da974fd` | none | 1% at start | 69% at start |
+| 2026-12-20 | build step 4 | under 1 | `3666857`, `76adde8` | none | 2% to 3% | 69% |
+| 2026-12-20 | build step 5 and merge | under 1 with step 4 (estimate) | `ed982a9` | none | 3% to 10% | 69% to 70% |
