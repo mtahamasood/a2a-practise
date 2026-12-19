@@ -62,3 +62,12 @@ Seen to fail (each mutation applied by hand, then reverted):
 - C7 — `tools/listeners.py`: `0.0.0.0` counted as loopback — `tests/test_listeners.py::ListenerTest::test_wildcard_listener_fails` — `3666857`
 - C8 — `tools/no_run_output.py`: the `runs/` prefix set to `run/` — `tests/test_no_run_output.py::NoRunOutputTest::test_tracked_run_file_fails` — `3666857`
 - C9 — `tools/check_claims.py`: a missing class or method reported as present — `tests/test_check_claims.py::ClaimsTest::test_missing_target_fails` — `3666857`
+
+CI:
+
+- Green on `phase-00-setup` at `76adde8`: run 50538029801. A passed run of `main` is still needed.
+- J3, seen red: run 50538717218, on a temporary branch (`bde1256`, since deleted) that added one
+  failing problem to G5. The downloaded `runs` artifact held `agent.log`, `junitreport.xml`, the
+  TCK's HTML report and both compatibility reports. The junit file showed 220 cases, no failures
+  or errors and 144 skips, so the red came from the added line. The one traceback in `agent.log`
+  was the R18 defect.
