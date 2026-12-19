@@ -1,0 +1,33 @@
+{
+  "note": "The skip reasons G5 accepts (phase 0 D4). Each pattern must match the whole reason.",
+  "allowed": [
+    {
+      "why": "transport not configured",
+      "pattern": "Transport '[a-z_]+' not configured( \\(filtered by --transport\\))?"
+    },
+    {
+      "why": "transport not configured",
+      "pattern": "(JSON-RPC|HTTP\\+JSON|gRPC) transport not configured"
+    },
+    {
+      "why": "push not declared",
+      "pattern": "Agent does not support push notifications"
+    },
+    {
+      "why": "extendedAgentCard not declared",
+      "pattern": "Agent does not declare extendedAgentCard capability"
+    },
+    {
+      "why": "push or extendedAgentCard not declared",
+      "pattern": "Agent card does not declare capabilities for: \\['(push-notification|agent-card)'(, '(push-notification|agent-card)')*\\]"
+    },
+    {
+      "why": "Agent supports streaming",
+      "pattern": "Agent supports streaming(; cannot trigger .+)?"
+    },
+    {
+      "why": "required extension not declared",
+      "pattern": "Agent card does not declare \\S+ as required"
+    }
+  ]
+}
