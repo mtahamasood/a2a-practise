@@ -4,46 +4,26 @@ Every test works on a temporary clone of this checkout, so the real submodules a
 The full run is offline: it needs the uv cache a real bootstrap has already filled.
 """
 
-import os
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
+from tests.repo import clean_env, git
+
 ROOT = Path(__file__).resolve().parents[1]
 SUBMODULES = ("vendor/spec", "vendor/tck")
 # Taken from the working tree, so that uncommitted changes are what gets tested.
 UNDER_TEST = (
     "scripts/bootstrap.sh",
+    "scripts/install-pre-push.sh",
     "pyproject.toml",
     "uv.lock",
     ".python-version",
     ".gitignore",
     "tools/tck-requirements.txt",
 )
-
-
-def clean_env() -> dict[str, str]:
-    """The environment without what would point git or uv back at the real checkout."""
-    return {
-        name: value
-        for name, value in os.environ.items()
-        if not name.startswith("GIT_")
-        and name not in ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT")
-    }
-
-
-def git(repo: Path, *args: str) -> str:
-    identity = ("-c", "user.name=test", "-c", "user.email=test@example.invalid")
-    done = subprocess.run(
-        ["git", "-C", str(repo), *identity, "-c", "commit.gpgsign=false", *args],
-        env=clean_env(),
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return done.stdout.strip()
 
 
 class PinTest(unittest.TestCase):

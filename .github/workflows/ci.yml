@@ -1,0 +1,43 @@
+# Phase 0 D5. scripts/gate.sh is the only entry point for checks.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          submodules: true
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.7"
+          enable-cache: true
+          cache-dependency-glob: |
+            uv.lock
+            tools/tck-requirements.txt
+      - run: scripts/bootstrap.sh
+      - run: scripts/gate.sh
+      - name: The work tree and the submodules are clean
+        run: |
+          out="$(git status --porcelain)"
+          echo "$out"
+          test -z "$out"
+          for path in vendor/spec vendor/tck; do
+            out="$(git -C "$path" status --porcelain --ignored)"
+            echo "$out"
+            test -z "$out"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure()
+        with:
+          name: runs
+          path: runs/
+          if-no-files-found: ignore

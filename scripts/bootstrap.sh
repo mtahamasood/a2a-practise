@@ -11,6 +11,7 @@ Prepare the lab from a `git clone --recurse-submodules`:
   2. check that both submodules are at their pinned commits
   3. sync the lab's environment (.venv) from uv.lock
   4. build the TCK's environment (.tck-venv, Python 3.12) from tools/tck-requirements.txt
+  5. install the pre-push hook that runs G6
 
 It checks out nothing itself. It is the only step that uses the network.
 USAGE
@@ -53,3 +54,5 @@ uv venv --clear --python 3.12 "$ROOT/.tck-venv" || die "creating .tck-venv faile
 # Not the TCK's own lock: its hashes would build some packages from source on 3.12 (R20).
 uv pip install --python "$ROOT/.tck-venv" --require-hashes -r "$ROOT/tools/tck-requirements.txt" ||
   die "installing tools/tck-requirements.txt into .tck-venv failed"
+
+bash "$ROOT/scripts/install-pre-push.sh" || die "installing the pre-push hook failed"
