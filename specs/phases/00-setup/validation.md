@@ -51,3 +51,14 @@ cites no passed CI run of `main`.
 ## Result
 
 - Status: open
+
+Seen to fail (each mutation applied by hand, then reverted):
+
+- C1 — `scripts/bootstrap.sh`: the pin comparison replaced by `true` — `tests/test_bootstrap.py::PinTest::test_wrong_pin_stops` — `3666857`
+- C2 — `labagent/__main__.py`: `HOST` set to `"0.0.0.0"` — `tests/test_labagent.py::BindTest::test_socket_local_address_is_loopback` — `3666857`
+- C3 — `labagent/__main__.py`: `streaming=True` set to `False` — `tests/test_labagent.py::CardTest::test_modes_and_capabilities` — `3666857`
+- C4 — `labagent/__main__.py`: the `handle_exit` override renamed away — `tests/test_labagent.py::LifecycleTest::test_sigterm_exits_zero` — `3666857`
+- C6 — `tools/tck_verdict.py`: a known defect's reason accepted from any test — `tests/test_tck_verdict.py::VerdictTest::test_known_defect_needs_exact_test_and_reason` — `3666857`
+- C7 — `tools/listeners.py`: `0.0.0.0` counted as loopback — `tests/test_listeners.py::ListenerTest::test_wildcard_listener_fails` — `3666857`
+- C8 — `tools/no_run_output.py`: the `runs/` prefix set to `run/` — `tests/test_no_run_output.py::NoRunOutputTest::test_tracked_run_file_fails` — `3666857`
+- C9 — `tools/check_claims.py`: a missing class or method reported as present — `tests/test_check_claims.py::ClaimsTest::test_missing_target_fails` — `3666857`
