@@ -87,3 +87,18 @@ it with a wildcard listener, a non-zero code and an empty sampler. Name the test
 - The CI workflow was read, not run; its cited runs were not opened again.
 - `validate_input_modes=True` is held by G5 alone (the unit and e2e tests pass without it). That
   is by design, and I did not rerun G5 with it off.
+
+## Resolution
+
+All ten are fixed on `phase-00-setup`.
+
+- **M1** `536a61e`: the hook is installed only inside the repository's git directory.
+- **M2** `1941a77`: a test connects at the moment the ready line is written.
+- **M3** `ac79902`: G5's problems are gathered in one function, with tests.
+- **m1** `0c5ebfb`: the README names the system `python3`.
+- **m2** `24990fb`: the hook says in one line why it cannot run, and names `--no-verify`.
+- **m3** `728ff2d`: G6 judges the blobs in the index.
+- **m4** `b622e61`: G7 fails on a malformed row ID and on an untracked file.
+- **m5** `675289a`: a port in use gives one line.
+- **m6** `a992117`: a test starts the launcher without `PYTHONDONTWRITEBYTECODE`.
+- **m7** `f42cb65`: D4 matches the code.
