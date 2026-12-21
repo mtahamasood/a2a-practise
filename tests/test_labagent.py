@@ -1,11 +1,17 @@
 """C2-C4: the reference-agent launcher's bind address, card, ready line and signals."""
 
+import contextlib
+import io
 import os
 import signal
 import socket
 import unittest
 from pathlib import Path
 
+import uvicorn
+from starlette.applications import Starlette
+
+from labagent.__main__ import Server
 from tests.launcher import LIMIT_S, Launcher
 
 LISTEN = "0A"
@@ -95,7 +101,44 @@ class CardTest(LauncherTest):
         self.assertIs(card["capabilities"]["pushNotifications"], False)
 
 
+class OneTick(Server):
+    """Stops at its first tick, so `run` returns once it has started."""
+
+    async def on_tick(self, counter: int) -> bool:
+        return True
+
+
+class ConnectOnReady(io.StringIO):
+    """A stdout that connects to the listener when the ready line arrives."""
+
+    def __init__(self, port: int) -> None:
+        super().__init__()
+        self.port = port
+        self.connected: list[bool] = []
+
+    def write(self, text: str) -> int:
+        if text.startswith("ready "):
+            try:
+                # A socket that is bound but not listening refuses at once.
+                socket.create_connection(
+                    ("127.0.0.1", self.port), timeout=LIMIT_S
+                ).close()
+                self.connected.append(True)
+            except ConnectionRefusedError:
+                self.connected.append(False)
+        return super().write(text)
+
+
 class LifecycleTest(LauncherTest):
+    def test_ready_line_waits_for_listen(self) -> None:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+            listener.bind(("127.0.0.1", 0))
+            stdout = ConnectOnReady(listener.getsockname()[1])
+            server = OneTick(uvicorn.Config(Starlette(), log_config=None))
+            with contextlib.redirect_stdout(stdout):
+                server.run(sockets=[listener])
+        self.assertEqual(stdout.connected, [True])
+
     def test_ready_line_after_accept(self) -> None:
         launcher = self.launch()
         # No retry: the line promises that the socket accepts now.
