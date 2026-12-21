@@ -22,6 +22,11 @@ mkdir -p "$hooks"
 cat >"$hook" <<HOOK
 #!/usr/bin/env bash
 $marker
-exec python3 -I "\$(git rev-parse --show-toplevel)/tools/no_run_output.py" --pre-push "\$1"
+tool="\$(git rev-parse --show-toplevel)/tools/no_run_output.py"
+if [ ! -f "\$tool" ]; then
+  echo "pre-push: this checkout has no tools/no_run_output.py, so G6 cannot run; git push --no-verify skips it" >&2
+  exit 1
+fi
+exec python3 -I "\$tool" --pre-push "\$1"
 HOOK
 chmod +x "$hook"

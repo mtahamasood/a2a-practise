@@ -76,6 +76,16 @@ class PrePushTest(unittest.TestCase):
         self.assertEqual(list(shared.iterdir()), [])
         self.assertEqual(len((done.stdout + done.stderr).splitlines()), 1)
 
+    def test_missing_tool_fails_with_one_line(self) -> None:
+        (self.repo / "tools" / "no_run_output.py").unlink()
+        pushed = self.push()
+        self.assertNotEqual(pushed.returncode, 0)
+        ours = [line for line in pushed.stderr.splitlines() if "pre-push:" in line]
+        self.assertEqual(len(ours), 1, pushed.stderr)
+        self.assertIn("tools/no_run_output.py", ours[0])
+        self.assertIn("--no-verify", ours[0])
+        self.assertNotIn("can't open file", pushed.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
