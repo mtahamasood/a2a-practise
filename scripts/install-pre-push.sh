@@ -7,6 +7,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 hooks="$(git rev-parse --git-path hooks)"
 hook="$hooks/pre-push"
 
+# core.hooksPath may put the hooks where other repositories run them too.
+common="$(realpath -m "$(git rev-parse --git-common-dir)")"
+if [[ "$(realpath -m "$hooks")/" != "$common"/* ]]; then
+  echo "install-pre-push: core.hooksPath puts hooks outside this repository; no hook installed (CI runs G6)" >&2
+  exit 0
+fi
+
 if [ -e "$hook" ] && ! grep -qF "$marker" "$hook"; then
   printf 'install-pre-push: %s exists and is not ours; not replacing it\n' "$hook" >&2
   exit 1

@@ -59,6 +59,23 @@ class PrePushTest(unittest.TestCase):
         self.assertNotEqual(removed.returncode, 0)
         self.assertIn("runs/agent.log", removed.stderr)
 
+    def test_shared_hooks_path_left_alone(self) -> None:
+        shared = self.repo.parent / "shared-hooks"
+        shared.mkdir()
+        git(self.repo, "config", "core.hooksPath", str(shared))
+        done = subprocess.run(
+            ["bash", "scripts/install-pre-push.sh"],
+            cwd=self.repo,
+            env=clean_env(),
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(list(shared.iterdir()), [])
+        self.assertEqual(len((done.stdout + done.stderr).splitlines()), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
