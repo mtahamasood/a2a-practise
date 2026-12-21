@@ -1,7 +1,7 @@
 """G6: no run output, home-directory path or secret in what git tracks (phase 0 D4).
 
-`python tools/no_run_output.py` checks the tracked files; with `--pre-push <remote>` it reads
-git's pre-push lines and checks every commit being pushed. Standard library only, because the
+`python tools/no_run_output.py` checks the tracked files as staged in the index; with
+`--pre-push <remote>` it reads git's pre-push lines and checks every commit being pushed. Standard library only, because the
 hook runs it with the system's Python.
 """
 
@@ -23,6 +23,8 @@ CONTENT = [
     ("signed token", rb"\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}"),
 ]
 GITLINK = "160000"
+# The id of an empty file, which an index may name without storing it.
+EMPTY_BLOB = b"e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
 
 
 def git(root: Path, *args: str) -> bytes:
@@ -46,20 +48,43 @@ def judge(path: str, content: bytes) -> list[str]:
     return problems
 
 
+def read_blobs(root: Path, blobs: list[bytes]) -> list[bytes]:
+    """Their contents, in order, from one `git cat-file` for all of them."""
+    out = subprocess.run(
+        ["git", "-C", str(root), "cat-file", "--batch"],
+        input=b"".join(blob + b"\n" for blob in blobs),
+        check=True,
+        capture_output=True,
+    ).stdout
+    contents = []
+    start = 0
+    for blob in blobs:
+        end = out.index(b"\n", start)
+        header = out[start:end].split()
+        start = end + 1
+        if header[1] == b"missing":
+            if blob != EMPTY_BLOB:
+                raise SystemExit(f"G6 failed: git has no blob {blob.decode()}")
+            contents.append(b"")
+            continue
+        size = int(header[2])
+        contents.append(out[start : start + size])
+        start += size + 1
+    return contents
+
+
 def check_tree(root: Path) -> list[str]:
-    problems = []
+    """What is wrong with the index: what the next commit would hold."""
+    paths = []
+    blobs = []
     for entry in git(root, "ls-files", "-s", "-z").split(b"\0")[:-1]:
         info, name = entry.split(b"\t", 1)
-        if info.split()[0].decode() == GITLINK:
-            continue
-        path = os.fsdecode(name)
-        file = root / path
-        if file.is_symlink():
-            content = os.fsencode(os.readlink(file))
-        elif file.is_file():
-            content = file.read_bytes()
-        else:
-            continue  # deleted, but not yet staged
+        mode, blob, _ = info.split()
+        if mode.decode() != GITLINK:
+            paths.append(os.fsdecode(name))
+            blobs.append(blob)
+    problems = []
+    for path, content in zip(paths, read_blobs(root, blobs), strict=True):
         problems += judge(path, content)
     return problems
 

@@ -56,6 +56,22 @@ class NoRunOutputTest(unittest.TestCase):
                 # The report must not repeat the secret.
                 self.assertNotIn(secret, self.problems("conf.txt", secret)[0])
 
+    def test_staged_content_is_judged(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            git(repo, "init", "--quiet")
+            (repo / "runs").mkdir()
+            (repo / "runs" / "agent.log").write_text("x\n")
+            (repo / "conf.txt").write_text(f"key = {SECRETS[1]}\n")
+            git(repo, "add", "--force", ".")
+            # Both are still staged, whatever the working tree says now.
+            (repo / "runs" / "agent.log").unlink()
+            (repo / "conf.txt").write_text("key = none\n")
+            self.assertEqual(
+                check_tree(repo),
+                ["conf.txt:1: AWS access key", "runs/agent.log: a file under runs/"],
+            )
+
     def test_repository_passes(self) -> None:
         self.assertEqual(check_tree(ROOT), [])
 
