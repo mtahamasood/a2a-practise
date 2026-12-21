@@ -10,6 +10,19 @@ check (explain, change, debug), and a passed GitHub CI run whose ID its Result c
 Phases 0-3 are the core lab. Phases 4-7 each start only on an owner go/no-go (R6), taken at
 the previous close with that phase's measured cost in hand.
 
+## Terms
+
+- **Tap**: the lab's recorder between a client and an agent.
+- **TCK**: the official A2A conformance kit, pinned under `vendor/tck`.
+- **G1-G7**: the gates, the checks `scripts/gate.sh` runs; defined in [`tech-stack.md`](tech-stack.md).
+- **R1, R2, ...**: rows of the decision register in [`mission.md`](mission.md).
+- **SSE**: Server-Sent Events, an HTTP reply that stays open and delivers events one by one.
+- **JWS, JCS**: JSON Web Signature, and the JSON Canonicalization Scheme that fixes the bytes
+  to be signed.
+- **Constitution**: the three governing specs, `mission.md`, this file and `tech-stack.md`.
+
+## Phases
+
 | # | Phase | Exit criteria (all must hold) |
 | --- | --- | --- |
 | 0 | **Setup and charter** | Constitution and phase 0 spec approved; from a `git clone --recurse-submodules`, `scripts/bootstrap.sh` checks the pins and builds both Python environments, writing nothing inside `vendor/`; the lab launcher serves the reference agent over JSON-RPC on 127.0.0.1 with a card URL it is given; the TCK's MUST tests over JSON-RPC pass against it under G5's rules (R14) with no non-loopback listener; `scripts/gate.sh` passes locally and in CI; the phase's cost is recorded and phases 1-3 re-sized from it. |
