@@ -56,3 +56,5 @@ uv pip install --python "$ROOT/.tck-venv" --require-hashes -r "$ROOT/tools/tck-r
   die "installing tools/tck-requirements.txt into .tck-venv failed"
 
 bash "$ROOT/scripts/install-pre-push.sh" || die "installing the pre-push hook failed"
+
+echo 'bootstrap: done; next, see "Start the reference agent" in README.md'
