@@ -50,3 +50,5 @@ dated line under this heading.
 
 - 2026-12-18: spec v1.0.1 (2026-05-28) is latest; `a2a-sdk` 1.4.1 (2026-12-08); TCK main
   `5e6f37c` (2026-11-18), no releases.
+- 2026-12-22 (phase 0 close): no change; spec v1.0.1, `a2a-sdk` 1.4.1 and TCK main `5e6f37c` are
+  still the latest.

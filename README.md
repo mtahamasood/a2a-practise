@@ -34,7 +34,8 @@ scripts/bootstrap.sh
 
 `bootstrap.sh` checks the two pinned submodules under `vendor/` (the A2A spec, and the official
 conformance kit, called the TCK), builds `.venv` and `.tck-venv`, and installs a git pre-push
-hook. It is the only step that uses the network. If it reports a missing submodule, run `git submodule update --init`.
+hook. It is the only step that uses the network. If it reports a missing submodule, run
+`git submodule update --init`.
 
 ## Start the reference agent
 

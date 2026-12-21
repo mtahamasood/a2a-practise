@@ -73,11 +73,25 @@ CI:
 
 - Green on `phase-00-setup` at `76adde8`: run 50538029801.
 - Green on `main` at `ed982a9`: run 50539317915.
+- Green on `phase-00-setup` at `4ba6aa3`, after the review fixes: run 50913147179.
 - J3, seen red: run 50538717218, on a temporary branch (`bde1256`, since deleted) that added one
   failing problem to G5. The downloaded `runs` artifact held `agent.log`, `junitreport.xml`, the
   TCK's HTML report and both compatibility reports. The junit file showed 220 cases, no failures
   or errors and 144 skips, so the red came from the added line. The one traceback in `agent.log`
   was the R18 defect.
+
+M1, on 2026-12-22 at `4ba6aa3`, in a fresh clone with an empty uv package cache (Python 3.12 was
+already on the machine): clone 20.2 s, bootstrap 27.6 s. The full gate then passed in 95.7 s inside
+`unshare -rn` with only loopback up. One test skipped there, C2's
+`test_non_loopback_address_refused`, because no other address exists; it runs in every normal gate.
+The work tree and both submodules were clean afterwards, ignored files in the submodules included.
+
+Review round: `audits/review-phase-00.md`, 3 major and 7 minor findings, all fixed.
+
+J1: `audits/learner-walk-phase-00.md`. The learner reached the end with no wrong command; six
+findings about clarity, all fixed.
+
+J2: open, the owner's.
 
 D8, cost so far (copied from the cost log, R12; completed at close, with the re-sizing register row):
 
@@ -89,3 +103,4 @@ D8, cost so far (copied from the cost log, R12; completed at close, with the re-
 | 2026-12-20 | build step 3 finished | not recorded | `da974fd` | none | 1% at start | 69% at start |
 | 2026-12-20 | build step 4 | under 1 | `3666857`, `76adde8` | none | 2% to 3% | 69% |
 | 2026-12-20 | build step 5 and merge | under 1 with step 4 (estimate) | `ed982a9` | none | 3% to 10% | 69% to 70% |
+| 2026-12-20 | build step 6 | under 0.5 (estimate) | `eda5ba1` | none | 11% to 14% | 70% to 71% |

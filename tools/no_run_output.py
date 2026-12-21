@@ -1,8 +1,8 @@
 """G6: no run output, home-directory path or secret in what git tracks (phase 0 D4).
 
 `python tools/no_run_output.py` checks the tracked files as staged in the index; with
-`--pre-push <remote>` it reads git's pre-push lines and checks every commit being pushed. Standard library only, because the
-hook runs it with the system's Python.
+`--pre-push <remote>` it reads git's pre-push lines and checks every commit being pushed. Standard
+library only, because the hook runs it with the system's Python.
 """
 
 import os
