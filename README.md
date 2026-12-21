@@ -12,8 +12,9 @@ and the gates are in place. **There are no lessons yet.** The plan is in
 
 ## Setup
 
-You need Linux (WSL2 works), `git`, `bash` and [uv](https://docs.astral.sh/uv/) (CI uses
-0.13.7). uv fetches Python 3.12 if the machine has none.
+You need Linux (WSL2 works), `git`, `bash`, [uv](https://docs.astral.sh/uv/) (CI uses 0.13.7)
+and a system `python3`, 3.10 or later. The pre-push hook runs with that `python3`. For the lab
+itself, uv fetches Python 3.12 if the machine has none.
 
 ```sh
 git clone --recurse-submodules https://github.com/mtahamasood/a2a-practise.git
