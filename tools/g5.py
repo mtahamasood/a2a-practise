@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from tools.listeners import Sampler
-from tools.tck_verdict import ALLOWLIST, judge, load_allowlist
+from tools.tck_verdict import ALLOWLIST, Verdict, judge, load_allowlist
 
 ROOT = Path(__file__).resolve().parents[1]
 TCK = ROOT / "vendor" / "tck"
@@ -111,6 +111,17 @@ def run_tck(out: Path, sampler: Sampler) -> int:
             stop(launcher)
 
 
+def problems_of(verdict: Verdict, sampler: Sampler, code: int) -> list[str]:
+    """Why the gate fails: the verdict, the listeners seen and pytest's exit code."""
+    problems = verdict.problems + sampler.problems()
+    if code != 0:
+        problems.append(f"pytest exited {code}")
+    if not sampler.seen:
+        # The agent listens throughout, so seeing nothing means the sampling is broken.
+        problems.append("the listener sampling saw no listener at all")
+    return problems
+
+
 def main() -> None:
     # So that a `timeout` or a cancelled job still stops the agent and the TCK.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
@@ -126,12 +137,7 @@ def main() -> None:
     if not junit.is_file():
         raise SystemExit(f"G5 failed: pytest exited {code} and wrote no junit file")
     verdict = judge(junit, load_allowlist(ALLOWLIST))
-    problems = verdict.problems + sampler.problems()
-    if code != 0:
-        problems.append(f"pytest exited {code}")
-    if not sampler.seen:
-        # The agent listens throughout, so seeing nothing means the sampling is broken.
-        problems.append("the listener sampling saw no listener at all")
+    problems = problems_of(verdict, sampler, code)
 
     print(
         f"G5: {verdict.passed} passed, {sum(verdict.skipped.values())} skipped, {elapsed:.1f}s"
