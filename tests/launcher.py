@@ -21,12 +21,13 @@ LIMIT_S = 30.0
 class Launcher:
     """One running reference agent. `stop` is safe to call more than once."""
 
-    def __init__(self, *args: str) -> None:
+    def __init__(self, *args: str, env: dict[str, str] | None = None) -> None:
         # A file, so that a chatty agent never blocks on a pipe nobody reads.
         self.log: IO[str] = tempfile.TemporaryFile("w+")  # noqa: SIM115 (closed by stop)
         self.process = subprocess.Popen(
             [sys.executable, "-m", "labagent", *(args or ("--port", "0"))],
             cwd=ROOT,
+            env=env,
             stdout=subprocess.PIPE,
             stderr=self.log,
             bufsize=0,

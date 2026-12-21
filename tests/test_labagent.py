@@ -12,7 +12,8 @@ import uvicorn
 from starlette.applications import Starlette
 
 from labagent.__main__ import Server
-from tests.launcher import LIMIT_S, Launcher
+from tests.launcher import LIMIT_S, ROOT, Launcher
+from tests.repo import git
 
 LISTEN = "0A"
 
@@ -138,6 +139,17 @@ class LifecycleTest(LauncherTest):
             with contextlib.redirect_stdout(stdout):
                 server.run(sockets=[listener])
         self.assertEqual(stdout.connected, [True])
+
+    def test_vendor_stays_clean_without_env(self) -> None:
+        # The gate sets these, which would hide a launcher that writes into vendor/.
+        env = dict(os.environ)
+        env.pop("PYTHONDONTWRITEBYTECODE", None)
+        env.pop("PYTHONPYCACHEPREFIX", None)
+        launcher = Launcher(env=env)
+        self.addCleanup(launcher.stop)
+        launcher.card()
+        status = git(ROOT / "vendor" / "tck", "status", "--porcelain", "--ignored")
+        self.assertEqual(status, "")
 
     def test_ready_line_after_accept(self) -> None:
         launcher = self.launch()
