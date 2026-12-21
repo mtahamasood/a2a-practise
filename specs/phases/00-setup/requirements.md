@@ -99,11 +99,12 @@ gate, naming it; `--list` prints the gates and the test modules in each.
 
 G5 works as follows:
 
-- It starts the launcher with `--port 0`, waits for its ready line, and stops it with a `trap` on
-  exit.
+- It starts the launcher with `--port 0`, waits for its ready line, and stops it in a Python
+  `finally`, however the run ends.
 - It runs pytest from `.tck-venv` with `vendor/tck` as the working directory, with the arguments
   `run_tck.py` would build (cite `run_tck.py`): `tests/compatibility/`, `--sut-host=<url>`,
-  `--transport=jsonrpc`, `--media-type-spec-version=1.0.1`, `-m must`.
+  `--tb=short`, `--transport=jsonrpc`, `--media-type-spec-version=1.0.1`, `-m must`, `-q`, and
+  `--self-contained-html` for the HTML report.
 - It adds: `-k 'not TestPushNotificationDelivery'` (R14), `-p no:cacheprovider`, and
   `--junitxml`, `--html` and `--compatibility-report` paths under `runs/<timestamp>-tck/`. It sets
   `PYTHONDONTWRITEBYTECODE=1`, so nothing is written inside `vendor/`. `run_tck.py` itself is not
