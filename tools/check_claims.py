@@ -1,14 +1,33 @@
 """G7: every check a validation row names exists in the tree (phase 0 D4, R15).
 
 `python -m tools.check_claims` reads the C rows of every `specs/phases/*/validation.md`. A check
-is a backticked `path`, `path::Class` or `path::Class::method` in the row's Checks column.
+is a backticked `path`, `path::Class` or `path::Class::method` in the row's Checks column; the
+path is one git tracks.
 """
 
 import ast
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def tracked(root: Path, path: str) -> bool:
+    command = [
+        "git",
+        "-C",
+        str(root),
+        "--literal-pathspecs",
+        "ls-files",
+        "--error-unmatch",
+    ]
+    return (
+        subprocess.run(
+            [*command, "--", path], check=False, capture_output=True
+        ).returncode
+        == 0
+    )
 
 
 def exists(root: Path, check_name: str) -> bool:
@@ -38,18 +57,21 @@ def check(root: Path) -> list[str]:
     for spec in sorted(root.glob("specs/phases/*/validation.md")):
         for line in spec.read_text().splitlines():
             cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", line)[1:-1]]
-            if not cells or not re.fullmatch(r"C\d+", cells[0]):
+            if not cells or not re.search(r"C\d", cells[0]):
+                continue
+            row = f"{spec.relative_to(root)} {cells[0]}"
+            if not re.fullmatch(r"C\d+", cells[0]):
+                problems.append(f"{row}: a row ID must be C<number> and nothing else")
                 continue
             rows += 1
-            row = f"{spec.relative_to(root)} {cells[0]}"
             names = re.findall(r"`([^`]+)`", cells[2]) if len(cells) > 2 else []
             if not names:
                 problems.append(f"{row}: names no check")
-            problems += [
-                f"{row}: {name} does not exist"
-                for name in names
-                if not exists(root, name)
-            ]
+            for name in names:
+                if not exists(root, name):
+                    problems.append(f"{row}: {name} does not exist")
+                elif not tracked(root, name.split("::")[0]):
+                    problems.append(f"{row}: {name} is not tracked by git")
     if not rows:
         problems.append("no claim row found in any specs/phases/*/validation.md")
     return problems

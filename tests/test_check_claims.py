@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.repo import git
 from tools.check_claims import check
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -11,7 +12,7 @@ TARGET = "class Case:\n    def test_one(self) -> None: ...\n"
 
 
 class ClaimsTest(unittest.TestCase):
-    def problems(self, checks: str) -> list[str]:
+    def problems(self, checks: str, row: str = "C1") -> list[str]:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "tests").mkdir()
@@ -20,8 +21,11 @@ class ClaimsTest(unittest.TestCase):
             phase.mkdir(parents=True)
             (phase / "validation.md").write_text(
                 "| Row | Claim | Checks | Claim? |\n| --- | --- | --- | --- |\n"
-                f"| C1 | `not/read` | {checks} | yes |\n"
+                f"| {row} | `not/read` | {checks} | yes |\n"
             )
+            git(root, "init", "--quiet")
+            git(root, "add", ".")
+            (root / "tests" / "untracked.py").write_text(TARGET)
             return check(root)
 
     def test_missing_target_fails(self) -> None:
@@ -43,6 +47,22 @@ class ClaimsTest(unittest.TestCase):
                 problems = self.problems(checks)
                 self.assertEqual(len(problems), 1, problems)
                 self.assertIn("C1", problems[0])
+
+    def test_malformed_row_id_fails(self) -> None:
+        for row in ("**C3**", "C4a", "C1, C2"):
+            with self.subTest(row):
+                problems = self.problems("`tests/test_b.py`", row)
+                # The bad row, and, with no other row in the file, no claim row.
+                self.assertIn(row, problems[0])
+                self.assertEqual(len(problems), 2, problems)
+
+    def test_untracked_file_fails(self) -> None:
+        for name in ("tests/untracked.py", "tests/untracked.py::Case::test_one"):
+            with self.subTest(name):
+                problems = self.problems(f"`{name}`")
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn(name, problems[0])
+                self.assertIn("not tracked", problems[0])
 
     def test_no_rows_fails(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
