@@ -169,6 +169,8 @@ clone on this machine.
 
 ## Notes for phase 1 (found by the review, not phase 0 work)
 
-- Without an `A2A-Version` header, SDK 1.4.1 answers `-32009 VERSION_NOT_SUPPORTED` *(run)*. The
-  spec (§3.6.1) says a server assumes 0.3. That makes a good first Predict question for lesson 01.
+- Without an `A2A-Version` header, SDK 1.4.1 answers `-32009 VERSION_NOT_SUPPORTED` *(run)*. That
+  follows the spec (§3.6.2): an agent reads an empty value as 0.3, and returns this error if it does
+  not support that version. It makes a good first Predict question for lesson 01. (Corrected
+  2026-12-22; this note first cited only the 0.3 rule, as if the SDK broke it.)
 - The Message reply (R18) needs its own way into lesson 01.

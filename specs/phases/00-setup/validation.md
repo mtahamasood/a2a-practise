@@ -93,7 +93,7 @@ findings about clarity, all fixed.
 
 J2: open, the owner's.
 
-D8, cost so far (copied from the cost log, R12; completed at close, with the re-sizing register row):
+D8, cost so far (copied from the cost log, R12; completed at close; the re-sizing row is R23):
 
 | Date | Work | Hours | Commits | Agent runs | 5h usage | 7d usage |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -104,3 +104,4 @@ D8, cost so far (copied from the cost log, R12; completed at close, with the re-
 | 2026-12-20 | build step 4 | under 1 | `3666857`, `76adde8` | none | 2% to 3% | 69% |
 | 2026-12-20 | build step 5 and merge | under 1 with step 4 (estimate) | `ed982a9` | none | 3% to 10% | 69% to 70% |
 | 2026-12-20 | build step 6 | under 0.5 (estimate) | `eda5ba1` | none | 11% to 14% | 70% to 71% |
+| 2026-12-22 | step 7: review, fixes, walk, M1, phase 1 draft (owner check still to come) | about 1 | `f0f74b9` and later | 1 builder, 1 walker, 1 spec writer | 11% to 18% | 16% to 17% |
