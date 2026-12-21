@@ -74,6 +74,7 @@ CI:
 - Green on `phase-00-setup` at `76adde8`: run 50538029801.
 - Green on `main` at `ed982a9`: run 50539317915.
 - Green on `phase-00-setup` at `4ba6aa3`, after the review fixes: run 50913147179.
+- Green on `main` at `9d2683e`, with every close item except the owner check: run 50915055336.
 - J3, seen red: run 50538717218, on a temporary branch (`bde1256`, since deleted) that added one
   failing problem to G5. The downloaded `runs` artifact held `agent.log`, `junitreport.xml`, the
   TCK's HTML report and both compatibility reports. The junit file showed 220 cases, no failures
