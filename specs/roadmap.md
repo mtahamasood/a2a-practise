@@ -38,7 +38,8 @@ the previous close with that phase's measured cost in hand.
 
 - An agent calling another agent (multi-hop), and an A2A agent that uses an MCP tool (bridge to
   the sister repo).
-- The A2A Inspector (alpha) as a lesson aside; an HTML trace viewer.
+- The A2A Inspector (alpha) as a lesson aside; an HTML trace viewer; a `--markdown` output of the
+  trace viewer (phase 1 review, m1).
 - The a2a-itk instruction-driven agents as peers.
 
 ## Upstream watch
