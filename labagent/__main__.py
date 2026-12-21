@@ -99,7 +99,10 @@ def main() -> None:
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind((HOST, args.port))
+        try:
+            listener.bind((HOST, args.port))
+        except OSError as error:
+            sys.exit(f"labagent: cannot listen on {HOST}:{args.port}: {error.strerror}")
         url = args.public_url or f"http://{HOST}:{listener.getsockname()[1]}"
         # log_config=None: logs go to the root logger on stderr, so stdout has the ready line only.
         config = uvicorn.Config(

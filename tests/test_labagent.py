@@ -5,6 +5,8 @@ import io
 import os
 import signal
 import socket
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -139,6 +141,24 @@ class LifecycleTest(LauncherTest):
             with contextlib.redirect_stdout(stdout):
                 server.run(sockets=[listener])
         self.assertEqual(stdout.connected, [True])
+
+    def test_port_in_use_is_one_line(self) -> None:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as other:
+            other.bind(("127.0.0.1", 0))
+            other.listen()
+            port = str(other.getsockname()[1])
+            done = subprocess.run(
+                [sys.executable, "-m", "labagent", "--port", port],
+                cwd=ROOT,
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=LIMIT_S,
+            )
+        self.assertNotEqual(done.returncode, 0)
+        self.assertEqual(done.stdout, "")
+        self.assertEqual(len(done.stderr.splitlines()), 1, done.stderr)
+        self.assertIn(port, done.stderr)
 
     def test_vendor_stays_clean_without_env(self) -> None:
         # The gate sets these, which would hide a launcher that writes into vendor/.
