@@ -144,7 +144,7 @@ terminal and the rest in a second:
 3. The same with `A2A-Version: 1.0`. HTTP 200, and *(run)*
    `{"result":{"task":{"id":"…","contextId":"…","status":{"state":"TASK_STATE_COMPLETED",…`.
 
-**Step 2 is the agent obeying the spec, not breaking it.** Phase 0's note stops half way. §3.6.2 has
+**Step 2 is the agent obeying the spec, not breaking it.** §3.6.2 has
 two rules: `spec:docs/specification.md` "Agents MUST interpret empty value as 0.3 version." and
 `spec:docs/specification.md` "If the version is not supported by the interface, agents MUST return"
 a `VersionNotSupportedError`. This agent offers only 1.0, so `-32009` is right, and its message
@@ -241,13 +241,12 @@ exit criteria do not need it. Nothing else is cut or deferred (R7).
 
 ## Proposed register rows
 
-None is in force until the owner approves. Numbers move if phase 0's close takes R23 first.
+None is in force until the owner approves.
 
 | Id | Decision |
 | --- | --- |
-| R23 | Owner approves this spec; phase 1 may be built. |
-| R24 | The tap relays raw bytes; frames are parsed afterwards with `h11` 0.16.0, now a direct dependency (new `tech-stack.md` row). |
-| R25 | G7 lists missing checks as pending for the highest-numbered phase while its Status is `open`, and is strict elsewhere (D13). Amends phase 0 D4. |
-| R26 | The Message reply moves to phase 2, with one lab executor for it and for `rejected`; the TCK's executor stays unchanged. Settles R18's question; amends R3. |
-| R27 | G8 and G9 as in D11 and D12. A citation has a unique fragment and no line number, so there is no re-anchor tool. Amends the citation law. |
-| R28 | Corrects phase 0's "Notes for phase 1": `-32009` without `A2A-Version` follows §3.6.2 for an agent that offers only 1.0. |
+| R24 | Owner approves this spec; phase 1 may be built. |
+| R25 | The tap relays raw bytes; frames are parsed afterwards with `h11` 0.16.0, now a direct dependency (new `tech-stack.md` row). |
+| R26 | G7 lists missing checks as pending for the highest-numbered phase while its Status is `open`, and is strict elsewhere (D13). Amends phase 0 D4. |
+| R27 | The Message reply moves to phase 2, with one lab executor for it and for `rejected`; the TCK's executor stays unchanged. Settles R18's question; amends R3. |
+| R28 | G8 and G9 as in D11 and D12. A citation has a unique fragment and no line number, so there is no re-anchor tool. Amends the citation law. |
