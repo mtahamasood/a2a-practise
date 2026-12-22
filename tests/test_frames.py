@@ -74,6 +74,19 @@ class FramesTest(unittest.TestCase):
             "SendStreamingMessage stream start",
             made.agent(reply({}) + stream).labels(),
         )
+        # A frame's time is that of its segment, also when it waited its turn.
+        made = Made().client(rpc() + rpc()).agent(reply(task()))
+        self.assertEqual([f.ms for f in made.frames()], [10.0, 10.0, 20.0])
+        # A closing reply is read whole; the request behind it has none.
+        closing = message(
+            "HTTP/1.1 200 OK", ["Content-Length: 2", "Connection: close"], b"{}"
+        )
+        made = Made().client(rpc() + rpc()).agent(closing).end("agent")
+        asked = "SendMessage request no A2A-Version"
+        self.assertEqual(
+            made.labels(),
+            [asked, asked, "SendMessage reply HTTP 200", "SendMessage no reply"],
+        )
 
     def test_event_split_between_segments(self) -> None:
         for newline in (b"\r\n", b"\n", b"\r"):
@@ -99,6 +112,12 @@ class FramesTest(unittest.TestCase):
             ],
         )
         self.assertEqual(found[0].body, b'{"result":\n{"message":{}}}')
+        # A byte order mark is skipped; an event never ended stays in `stream end`.
+        lines = b"\xef\xbb\xbf" + event(task()) + b"data: {}\r\n"
+        made = Made().client(rpc("SendStreamingMessage", VERSION))
+        made.agent(stream_head() + chunk(lines) + LAST_CHUNK)
+        self.assertEqual(made.labels(), [*STARTED, "SendStreamingMessage stream end"])
+        self.assertEqual(made.frames()[-1].body, b"data: {}\r\n")
 
     def test_cut_stream_names_who_left(self) -> None:
         for side in ("client", "agent"):
@@ -161,6 +180,24 @@ class FramesTest(unittest.TestCase):
                 ["request cut by client"],
             ),
             "nothing sent": (Made().add("open", conn=0).end("client"), []),
+            "bytes after the reply": (
+                Made().client(whole).agent(reply({}) + b', "x": 1}').end("agent"),
+                [asked, "SendMessage reply HTTP 200", "unparsed"],
+            ),
+            "bytes with no request": (
+                Made().agent(b"junk").end("agent"),
+                ["unparsed"],
+            ),
+            "answered before the upload ended": (
+                Made()
+                .client(
+                    message("POST /nope HTTP/1.1", ["Host: h", "Content-Length: 9"])
+                )
+                .lost("agent")
+                .agent(reply(b"no", "404 Not Found"))
+                .end("agent"),
+                ["POST /nope request cut by agent", "POST /nope reply HTTP 404"],
+            ),
         }
         for name, (made, labels) in cases.items():
             with self.subTest(name):
@@ -216,6 +253,28 @@ class FramesTest(unittest.TestCase):
             ],
         )
         self.assertEqual((found[3].body, found[3].ms), (b"abc", 60.0))
+        # A client's half-close does not hide where the agent ends such a reply.
+        unsized = message("HTTP/1.1 200 OK", ["Connection: close"], b"abc")
+        made = Made().client(get("/y")).end("client").agent(unsized).end("agent")
+        self.assertEqual(made.labels()[1:], ["GET /y reply HTTP 200"])
+        headers = ["Content-Type: text/event-stream", "Connection: close"]
+        unsized_stream = message("HTTP/1.1 200 OK", headers, event(task()))
+        made = Made().client(rpc("SendStreamingMessage", VERSION)).end("client")
+        made.agent(unsized_stream).end("agent")
+        self.assertEqual(made.labels(), [*STARTED, "SendStreamingMessage stream end"])
+        # A reset is not such an end.
+        made = Made().client(get("/y")).agent(unsized).lost("agent")
+        self.assertEqual(made.labels()[1:], ["GET /y reply cut by agent"])
+        # HTTP/1.0, with no Host.
+        made = Made().client(message("GET /x HTTP/1.0", [])).agent(reply({}))
+        self.assertEqual(
+            made.labels(),
+            ["GET /x request no A2A-Version", "GET /x reply HTTP 200"],
+        )
+        # A long head reads the same however it was split.
+        long = message("HTTP/1.1 200 OK", ["X: " + "a" * 20000, "Content-Length: 0"])
+        made = Made().client(get("/x")).agent(long[:18000]).agent(long[18000:])
+        self.assertEqual(made.labels()[1:], ["GET /x reply HTTP 200"])
 
     def test_encoded_body_is_not_decoded(self) -> None:
         raw = json.dumps(task()).encode()

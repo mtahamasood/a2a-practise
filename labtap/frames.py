@@ -8,6 +8,7 @@ line and headers are cut from the bytes themselves.
 import bisect
 import json
 import re
+import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -179,19 +180,24 @@ class _Events:
         self._line = bytearray()
         self._data: list[bytes] = []
         self._after_cr = False
+        self._first = True
 
     def feed(self, data: bytes) -> Iterator[bytes | None]:
         """The data of each event that `data` completes; None for one with no data."""
         for byte in data:
             after_cr, self._after_cr = self._after_cr, byte == 13
-            if after_cr and byte == 10:
-                continue  # the second half of a CRLF
+            if after_cr and byte == 10:  # the second half of a CRLF
+                if self.pending:
+                    self.pending.append(byte)  # an unended event is kept as sent
+                continue
             self.pending.append(byte)
             if byte not in (10, 13):
                 self._line.append(byte)
                 continue
             line = bytes(self._line)
             self._line.clear()
+            if self._first:  # SSE skips a byte order mark at the start
+                line, self._first = line.removeprefix(b"\xef\xbb\xbf"), False
             if line:
                 name, _, value = line.partition(b":")
                 if name == b"data":
@@ -222,10 +228,22 @@ class _Side:
 
     def __init__(self, name: str, role: Any) -> None:
         self.name = name
-        self.h11 = h11.Connection(role)
+        self.role = role
+        self.h11 = self._parser()
         self.raw = bytearray()
         self._ends: list[int] = []
         self._when: list[tuple[int, float]] = []
+
+    def _parser(self) -> h11.Connection:
+        # The trace is finite, so a head of any size is read however it was split.
+        return h11.Connection(self.role, max_incomplete_event_size=sys.maxsize)
+
+    def restart(self) -> None:
+        """A new reader, given what the old one has not used."""
+        unused = self.h11.trailing_data[0]
+        self.h11 = self._parser()
+        if unused:  # to `h11`, no bytes mean the end
+            self.h11.receive_data(unused)
 
     def receive(self, data: bytes, seq: int, ms: float) -> None:
         self.raw += data
@@ -333,9 +351,9 @@ class _Connection:
             self._read()
 
     def leave(self, record: Record) -> None:
-        if self.left:
-            return
-        self.left, self.left_at = record.side, (record.seq, record.ms)
+        at = (record.seq, record.ms)
+        if not self.left:
+            self.left, self.left_at = record.side, at
         # A reply with no length ends where the agent ends it.
         if (
             record.kind == "end"
@@ -343,7 +361,7 @@ class _Connection:
             and not self.dead
             and self.agent.h11.their_state is h11.SEND_BODY
         ):
-            self.closing = self.left_at
+            self.closing = at
             self.agent.h11.receive_data(b"")
             self._read(eof=True)
 
@@ -367,6 +385,17 @@ class _Connection:
                     self.agent.h11.start_next_cycle()
                     self.exchange = None
                     moved = True
+                elif (
+                    self.exchange is not None
+                    and self.exchange.reply_done
+                    and self.client.h11.their_state is h11.MUST_CLOSE
+                    and self.client.h11.trailing_data[0]
+                ):
+                    # A request sent behind one whose reply closed the connection.
+                    self.client.restart()
+                    self.agent.restart()
+                    self.exchange = None
+                    moved = True
         except h11.ProtocolError as error:
             if eof:
                 return  # the body is short: an early end is a cut, not unparsed
@@ -375,6 +404,9 @@ class _Connection:
 
     def _step(self, side: _Side) -> bool:
         """Takes one event from one side; False when there is none."""
+        # `h11` rejects a pipelined request once a reply says it will close.
+        if side is self.client and side.h11.their_state is h11.MUST_CLOSE:
+            return False
         before = side.position()
         event = side.h11.next_event()
         if event is h11.NEED_DATA or event is h11.PAUSED:
@@ -401,6 +433,14 @@ class _Connection:
                 body=bytearray(),
             )
             self.count += 1
+            # `h11` sends only HTTP/1.1, which needs a `Host`.
+            if event.http_version != b"1.1":
+                headers = list(event.headers)
+                if not any(name == b"host" for name, _ in headers):
+                    headers.append((b"host", b""))
+                event = h11.Request(
+                    method=event.method, target=event.target, headers=headers
+                )
         self.agent.h11.send(event)
         exchange = self.exchange
         assert exchange is not None
@@ -449,7 +489,9 @@ class _Connection:
         elif isinstance(event, h11.EndOfMessage):
             exchange.reply_done = True
             if exchange.events is not None:
-                self.emit(self.agent, f"{exchange.op()} stream end", "stream end", at)
+                label = f"{exchange.op()} stream end"
+                unended = exchange.events.pending
+                self.emit(self.agent, label, "stream end", at, body=unended)
             else:
                 self._message(exchange, "reply", at)
 
@@ -476,6 +518,11 @@ class _Connection:
             if partial:
                 label = f"{_partial_op(partial)}request cut by {by}"
                 self.emit(self.client, label, "cut", at, body=partial)
+            if unused:
+                detail, last = "bytes after the reply", self.agent.latest()
+                self.emit(
+                    self.agent, "unparsed", "unparsed", last, body=unused, detail=detail
+                )
             return
         op = exchange.op()
         if not exchange.request_done:
