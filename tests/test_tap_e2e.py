@@ -47,8 +47,12 @@ def wait_until(happened: Callable[[], bool]) -> None:
         os.sched_yield()
 
 
-def pending(pid: int, signum: signal.Signals) -> bool:
-    status = Path(f"/proc/{pid}/status").read_text()
+def signalled(pid: int, signum: signal.Signals) -> bool:
+    """The signal waits for the process, or the process has already ended."""
+    try:
+        status = Path(f"/proc/{pid}/status").read_text()
+    except (FileNotFoundError, ProcessLookupError):
+        return True
     masks = [line.split()[1] for line in status.splitlines() if "Pnd:" in line]
     return any(int(mask, 16) & (1 << (signum - 1)) for mask in masks)
 
@@ -133,7 +137,9 @@ class AgentModeTest(Bed):
 
     def wait_for_give_up(self, running: Tap, agent: int) -> None:
         wait_until(
-            lambda: running.process.poll() is not None or pending(agent, signal.SIGTERM)
+            lambda: (
+                running.process.poll() is not None or signalled(agent, signal.SIGTERM)
+            )
         )
 
     def assert_no_agent(self, running: Tap) -> None:
