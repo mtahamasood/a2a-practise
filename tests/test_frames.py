@@ -271,6 +271,31 @@ class FramesTest(unittest.TestCase):
             made.labels(),
             ["GET /x request no A2A-Version", "GET /x reply HTTP 200"],
         )
+        # An HTTP/1.0 reply, with a length or ended by the close.
+        asked = "GET /x request no A2A-Version"
+        for headers, ends in ((["Content-Length: 2"], False), ([], True)):
+            with self.subTest(headers=headers):
+                old = message("HTTP/1.0 200 OK", headers, b"{}")
+                made = Made().client(get("/x")).agent(old)
+                if ends:
+                    made.end("agent")
+                found = made.frames()
+                self.assertEqual(
+                    [f.label for f in found], [asked, "GET /x reply HTTP 200"]
+                )
+                self.assertEqual(found[1].start_line, "HTTP/1.0 200 OK")
+        # A request sent after it, or behind the first, does not hide that reply.
+        old = message("HTTP/1.0 200 OK", ["Content-Length: 2"], b"{}")
+        answered = [asked, "GET /x reply HTTP 200"]
+        for name, made in (
+            ("after", Made().client(get("/x")).agent(old).client(get("/x"))),
+            ("behind", Made().client(get("/x") + get("/x")).agent(old)),
+        ):
+            with self.subTest(name):
+                self.assertEqual(
+                    sorted(made.end("agent").labels()),
+                    sorted([*answered, asked, "GET /x no reply"]),
+                )
         # A long head reads the same however it was split.
         long = message("HTTP/1.1 200 OK", ["X: " + "a" * 20000, "Content-Length: 0"])
         made = Made().client(get("/x")).agent(long[:18000]).agent(long[18000:])

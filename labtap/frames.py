@@ -388,7 +388,7 @@ class _Connection:
                 elif (
                     self.exchange is not None
                     and self.exchange.reply_done
-                    and self.client.h11.their_state is h11.MUST_CLOSE
+                    and self.client.h11.their_state is not h11.SEND_BODY
                     and self.client.h11.trailing_data[0]
                 ):
                     # A request sent behind one whose reply closed the connection.
@@ -460,7 +460,18 @@ class _Connection:
         exchange = self.exchange
         if exchange is None:
             raise h11.RemoteProtocolError("a reply with no request")
-        self.client.h11.send(event)
+        heads = (h11.InformationalResponse, h11.Response)
+        if isinstance(event, heads) and event.http_version != b"1.1":
+            # As for the request: the other parser is told of an HTTP/1.1 reply.
+            self.client.h11.send(
+                type(event)(
+                    status_code=event.status_code,
+                    headers=list(event.headers),
+                    reason=event.reason,
+                )
+            )
+        else:
+            self.client.h11.send(event)
         if isinstance(event, h11.Response):
             exchange.status = event.status_code
             exchange.reply_head = _head(raw)
