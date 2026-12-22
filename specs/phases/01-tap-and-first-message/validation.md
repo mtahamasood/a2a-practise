@@ -63,3 +63,64 @@ executor or the SDK was edited; a check is still pending in G7; the Result cites
 ## Result
 
 - Status: open
+
+Seen to fail (each mutation applied by hand, then reverted):
+
+- C1 — `labtap/relay.py`: the forwarded segment lower-cased — `tests/test_tap.py::ForwardTest::test_both_ends_read_the_bytes_sent`, `tests/test_tap.py::ForwardTest::test_trace_holds_the_same_bytes` — `fd96deb`, again after the relay change in `7c859a3`
+- C2 — `labtap/relay.py`: segments forwarded only at the end of the stream — `tests/test_tap.py::ForwardTest::test_event_arrives_before_the_next_is_sent` — `fd96deb`, again after the relay change in `7c859a3`
+- C2 — `labtap/relay.py`: a segment recorded after it is forwarded — `tests/test_tap.py::ForwardTest::test_segment_is_recorded_before_it_is_forwarded` — `fd96deb`, again after the relay change in `7c859a3`
+- C3 — `labtap/relay.py`: a side's end not passed on — `tests/test_tap.py::LeaveTest::test_agent_sees_the_client_leave`, `tests/test_tap.py::LeaveTest::test_client_sees_the_agent_leave` — `fd96deb`, again after the relay change in `7c859a3`
+- C3 — `labtap/relay.py`: a failed write names the side that was read — `tests/test_tap.py::LeaveTest::test_client_reset_names_the_client` — `fd96deb`, again after the relay change in `7c859a3`
+- C3 — `labtap/relay.py`: both sides closed on a failed write — `tests/test_tap.py::LeaveTest::test_reply_sent_before_leaving_survives` — `7c859a3`
+- C4 — `labtap/__main__.py`: bound to `0.0.0.0` — `tests/test_tap.py::LifecycleTest::test_socket_local_address_is_loopback` — `fd96deb`
+- C4 — `labtap/__main__.py`: the ready line printed before listening — `tests/test_tap.py::LifecycleTest::test_ready_line_waits_for_listen` — `fd96deb`
+- C4 — `labtap/__main__.py`: the trace opened before the bind — `tests/test_tap.py::LifecycleTest::test_busy_port_leaves_an_existing_trace_alone` — `fd96deb`
+- C4 — `labtap/__main__.py`: `stop` written after closing — `tests/test_tap.py::LifecycleTest::test_signals_exit_zero_with_an_open_stream` — `fd96deb`
+- C5 — `labtap/trace.py`: the write error raised again — `tests/test_tap.py::RecordTest::test_full_disk_keeps_forwarding` — `fd96deb`
+- C6 — `labtap/agent.py`: `--public-url` left out — `tests/test_tap_e2e.py::AgentModeTest::test_card_names_the_tap` — `d4a0aa4`
+- C6 — `labtap/__main__.py`: signal handlers installed after the agent is ready — `tests/test_tap_e2e.py::AgentModeTest::test_signal_while_the_agent_starts_leaves_no_agent` — `d4a0aa4`
+- C7 — `labtap/frames.py`: events split on LF LF only — `tests/test_frames.py::FramesTest::test_event_split_between_segments` — `8d5ec1f`
+- C7 — `labtap/frames.py`: a cut reported as `unparsed` — `tests/test_frames.py::FramesTest::test_cut_stream_names_who_left` — `8d5ec1f`
+- C9 — `labtap/show.py`: the last frame dropped — `tests/test_show.py::ShowTest::test_timeline_has_one_line_per_frame` — `c7fed19`
+- C9 — `labtap/show.py`: the arrow swapped — `tests/test_show.py::ShowTest::test_mermaid_arrows_match_the_frames` — `c7fed19`
+- C9 — `labtap/show.py`: headers printed as they came — `tests/test_show.py::ShowTest::test_wire_characters_are_escaped` — `c7fed19`
+- C10 — `labtap/show.py`: always exit 0 — `tests/test_show.py::NotesTest::test_frame_without_a_note_exits_one` — `c7fed19`
+- C11 — `labtap/check.py`: the card's reply counted as a reply — `tests/test_check_trace.py::CheckTest::test_card_only_fails_and_names_both_urls` — `3ab09cd`
+- C11 — `labtap/check.py`: any body accepted as a reply — `tests/test_check_trace.py::CheckTest::test_request_without_a_jsonrpc_reply_fails` — `3ab09cd`
+- C12 — `labtap/answers.py`: exit 0 on a wrong value — `tests/test_answers.py::AnswersTest::test_wrong_value_exits_one` — `cb57023`
+- C12 — `docs/lessons/01-first-message.md`: the `labtap.show --notes` block removed — `tests/test_lessons.py::LessonsTest::test_lesson_01_shows_notes_check_and_answers` — `c1e37db`
+- C12 — `docs/lessons/01-first-message.md`: the lesson trace's `labtap.check` block removed — `tests/test_lessons.py::LessonsTest::test_lesson_01_shows_notes_check_and_answers` — `4b8b309`
+- C13 — `tools/citations.py`: a fragment found twice accepted — `tests/test_citations.py::CitationsTest::test_fragment_found_twice_fails` — `88fddf4`
+- C13 — `tools/citations.py`: an unknown root skipped — `tests/test_citations.py::CitationsTest::test_bad_citations_fail` — `88fddf4`
+- C14 — `tools/lessons.py`: a part of the output matched — `tests/test_lessons.py::LessonsTest::test_wrong_or_extra_output_fails` — `29eaef3`
+- C14 — `tools/lessons.py`: a fence with no marker skipped — `tests/test_lessons.py::LessonsTest::test_unmarked_block_fails` — `29eaef3`
+- C15 — `tools/check_claims.py`: any open phase may wait — `tests/test_check_claims.py::PendingTest::test_earlier_phase_must_be_closed` — `a4383fb`
+- C15 — `tools/check_claims.py`: the first of two Status lines taken — `tests/test_check_claims.py::PendingTest::test_two_status_lines_fail` — `a4383fb`
+
+CI:
+
+- Green on `phase-01-spec` at `cb57023`, after build steps 1-5: run 50945041677.
+- Green on `phase-01-spec` at `c1e37db`, the first run with G8 and G9: run 51185046405.
+- Green on `phase-01-spec` at `4b8b309`, after the lesson review's fixes: run 51185268711.
+- Green on `phase-01-spec` at `7c859a3`, after the code review's fixes: run 51190953767.
+
+M1, size and cost: 5,501 lines added up to `8d71e7a`: 2,464 of code, 2,549 of tests and 488 of lesson
+text, against an estimate of 2,200, or 2,650 at most (R24). So the phase is about twice its
+estimate, mostly in tests and in the two gate tools.
+
+| Date | Work | Hours | Commits | Agent runs | 5h usage | 7d usage |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | build step 1 | under 0.5 (estimate) | `a4383fb` | none | 40% at start | 20% at start |
+| 2026-12-22 | build steps 2-5 | about 0.7 | 11, `88fddf4`..`cb57023` | 5 builders | 42% to 55% | 20% to 22% |
+| 2026-12-23 | build step 6, review round, fixes, learner walk | under 1 (estimate) | `4a459e9`..`8d71e7a` | 3 reviewers, 1 walker, 6 builders | 36% to about 50% | 36% to 38% |
+
+M2: the whole gate took 128 s in the learner's clean clone, under load. G9 alone takes about 10 s.
+
+Review round: three parts, by Opus at high effort on work that Sonnet built:
+`audits/review-phase-01-tap.md`, `audits/review-phase-01-tools.md` and
+`audits/review-phase-01-lesson.md`. 2 major and 31 minor findings, all fixed; the known limits that
+remain are listed in the first. Decisions taken on the way: `audits/decisions-phase-01.md`.
+
+J1: `audits/learner-walk-phase-01.md`. The learner reached the end with no wrong command; four
+findings about clarity, all fixed. One of the six answers is weak evidence, because the learner's
+brief had named the error code.
