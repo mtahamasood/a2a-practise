@@ -14,7 +14,7 @@ from typing import Protocol
 
 SEGMENT = 65536
 BACKLOG = 100
-# How long a stop waits for the connections to finish before it cancels them.
+# How long connections have to finish: at a stop, and once their client is gone.
 CLOSE_S = 1.0
 # How long after a failed accept, such as with too many open files, until the next.
 RETRY_S = 1.0
@@ -60,7 +60,8 @@ class Side:
 class State:
     """What the two directions of one connection share."""
 
-    lost: set[str] = field(default_factory=set)  # the sides recorded as lost
+    # The sides a write failed on; True for one that was reset without having ended.
+    lost: dict[str, bool] = field(default_factory=dict)
     over: bool = False  # a read failed, which ends both directions
 
 
@@ -81,25 +82,31 @@ async def copy(
 
     An end is passed on, and the other direction goes on. A failed write names the side
     written to and ends this direction only: what that side had sent is still read and
-    forwarded by the other one. A failed read names the side read and ends both. A side
-    that was lost is not recorded as leaving again.
+    forwarded by the other one, and its end is recorded if it had one before the reset.
+    But nobody waits for the rest once the client is gone, so the other direction then
+    has `CLOSE_S` to finish. A failed read names the side read and ends both.
     """
     other = "agent" if name == "client" else "client"
+
+    def drop() -> None:
+        state.over = True
+        source.shutdown()
+        target.shutdown()
+
     while True:
         try:
             segment = await source.recv()
         except OSError as error:
             if not state.over and name not in state.lost:
                 _lost(trace, conn, name, error)
-            state.over = True
-            source.shutdown()
-            target.shutdown()
+            drop()
             return
         if state.over:
             return  # what is seen now is this tap closing, not what a side did
         try:
             if not segment:
-                if name not in state.lost:
+                # What reads as the end of a side that only reset is no end of its own.
+                if not state.lost.get(name):
                     trace.record("end", conn=conn, **{"from": name})
                 target.send_eof()
                 return
@@ -108,8 +115,11 @@ async def copy(
             await target.send(segment)
         except OSError as error:
             if not state.over:
-                state.lost.add(other)
+                # A write gets `EPIPE` in place of this once the other end has arrived.
+                state.lost[other] = isinstance(error, ConnectionResetError)
                 _lost(trace, conn, other, error)
+                if other == "client":
+                    asyncio.get_running_loop().call_later(CLOSE_S, drop)
             return
 
 

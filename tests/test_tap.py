@@ -10,6 +10,7 @@ import errno
 import io
 import json
 import os
+import select
 import signal
 import socket
 import struct
@@ -23,6 +24,7 @@ from typing import Any
 from unittest import mock
 
 from labtap.__main__ import bind, tap
+from labtap.frames import frames, read_trace
 from labtap.relay import Relay, State, copy
 from labtap.trace import Trace
 from tests.launcher import LIMIT_S, Launcher
@@ -293,6 +295,51 @@ class LeaveTest(Bed):
             self.assertFalse(sending.is_alive())
             self.assertEqual(said(self.trace, "agent"), REPLY * attempt)
             self.assertEqual(leavers(self.trace), [("lost", "agent")] * attempt)
+
+    def test_no_length_reply_after_early_refusal(self) -> None:
+        """Whole when the agent ended it before the reset, cut when it only reset."""
+        head = b"POST /nope HTTP/1.1\r\nHost: a\r\nContent-Length: 20000000\r\n\r\n"
+        answer = b"HTTP/1.1 413 No\r\nConnection: close\r\n\r\ntoo big"
+        running = self.start()
+
+        def upload(client: socket.socket) -> None:
+            with contextlib.suppress(OSError):  # the tap may refuse the rest
+                client.sendall(head + b"x" * 20_000_000)
+
+        replies = [("reply HTTP 413", True), ("reply cut by agent", False)] * 3
+        for conn, (_, ends) in enumerate(replies):
+            client, server = self.pair(running)
+            sending = threading.Thread(target=upload, args=(client,), daemon=True)
+            sending.start()
+            self.assertEqual(len(read(server, 1000)), 1000)
+            server.sendall(answer)
+            if ends:
+                server.shutdown(socket.SHUT_WR)
+            server.close()  # with the upload unread, so this resets the connection
+            self.assertEqual(read_to_end(client), answer, conn)
+            sending.join(LIMIT_S)
+            self.assertFalse(sending.is_alive())
+        self.assertEqual(running.end(signal.SIGTERM), (0, ""))
+        found = frames(read_trace(self.trace))
+        for conn, (reply, _) in enumerate(replies):
+            with self.subTest(conn=conn, reply=reply):
+                labels = [frame.label for frame in found if frame.conn == conn]
+                expected = ["POST /nope request cut by agent", f"POST /nope {reply}"]
+                self.assertEqual(labels, expected)
+
+    def test_client_reset_ends_an_agent_that_does_not_read(self) -> None:
+        client, server = self.pair(self.start())
+        server.sendall(b"data: x\r\n\r\n")
+        self.assertTrue(client.recv(1))
+        client.setblocking(False)
+        # Upload until no more is taken, so that the tap is held up sending to the agent.
+        while select.select([], [client], [], 0.5)[1]:
+            client.send(b"x" * 65536)
+        reset(client)
+        with self.assertRaises((ConnectionResetError, BrokenPipeError)):
+            while True:  # the agent streams on, and reads nothing
+                server.sendall(b"data: x\r\n\r\n" * 1000)
+        self.assertEqual(leavers(self.trace), [("lost", "client")])
 
     def test_reset_is_recorded_as_lost_and_ends_both(self) -> None:
         running = self.start()
