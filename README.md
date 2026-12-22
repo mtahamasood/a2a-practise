@@ -17,8 +17,9 @@ Phases 0 and 1 are closed. Phase 0 set up the pins, the reference agent, the con
 the gates. Phase 1 added [lesson 01](docs/lessons/01-first-message.md), a recorder that sits
 between a client and the agent, and a viewer for what was recorded.
 
-Next is phase 2, the life of a task: working, waiting for input, completed,
-rejected and cancelled. The plan is in [`specs/roadmap.md`](specs/roadmap.md).
+Phase 2, the life of a task, is in progress. Its
+[lesson 02](docs/lessons/02-task-lifecycle.md) takes tasks through their states: working, waiting
+for input, completed, rejected and canceled. The plan is in [`specs/roadmap.md`](specs/roadmap.md).
 
 ## Setup
 
@@ -43,6 +44,9 @@ After setup, start with [lesson 01](docs/lessons/01-first-message.md). You fetch
 send a message with `curl`, then read what was sent and received. The lesson uses the tap
 (`labtap`), which records what passes between client and agent. The lesson gives you one command that
 starts the tap, and the tap starts the agent.
+
+Then take [lesson 02](docs/lessons/02-task-lifecycle.md). You send messages that leave a task
+waiting, working, refused or completed, and you ask about tasks, list them and cancel one.
 
 ## Start the reference agent
 
@@ -70,8 +74,10 @@ it prints. `--public-url` sets the URL the card advertises.
 The gates are the checks of this repo. Before you run them:
 
 - Ports 9996, 9997 and 9998 must be free.
-- If a tap from the lesson is still running, stop it with Ctrl-C.
-- Copy `runs/lesson-01.jsonl` elsewhere if you want to keep it. The gate replaces it.
+- If a tap from a lesson is still running, stop it with Ctrl-C.
+- Copy a lesson's trace elsewhere if you want to keep it. The gate replaces
+  `runs/lesson-01.jsonl`, `runs/lesson-01-bypass.jsonl`, `runs/lesson-02.jsonl` and
+  `runs/lesson-02-experiments.jsonl`.
 
 ```sh
 scripts/gate.sh

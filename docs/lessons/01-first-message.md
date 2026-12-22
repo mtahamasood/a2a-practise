@@ -349,7 +349,7 @@ creates a task for a new message (`tck:sut/a2a-python/sut_agent.py`
 and then sends a Message. The SDK refuses that:
 `sdk:server/agent_execution/active_task.py`
 "Received Message object in task mode. Use TaskStatusUpdateEvent".
-A real Message reply comes in phase 2 of this lab.
+[Lesson 02](02-task-lifecycle.md) shows a real Message reply.
 
 The failed call leaves a task behind. `ListTasks` asks the agent for its tasks; `grep` keeps
 each task's state and the `messageId` you sent.
@@ -409,5 +409,6 @@ check-version: …
 ```
 
 Now press Ctrl-C in the first terminal to stop the tap. Do this before you run
-`scripts/gate.sh`: the gate runs this lesson, needs ports 9996-9998, and replaces
-`runs/lesson-01.jsonl`.
+`scripts/gate.sh`: the gate runs the lessons, needs ports 9996-9998, and replaces
+`runs/lesson-01.jsonl`, `runs/lesson-01-bypass.jsonl`, `runs/lesson-02.jsonl` and
+`runs/lesson-02-experiments.jsonl`.

@@ -1,0 +1,50 @@
+[
+  {
+    "id": "predict-message",
+    "question": "`SendMessage` returns a Task or a Message. Does step 1's reply hold a task?",
+    "answer": "No. It holds a Message, a direct answer. No task was made, so there is nothing to poll.",
+    "evidence": {"label": "SendMessage reply message", "at": "/result/message/parts/0/text", "value": "A direct answer, with no task."}
+  },
+  {
+    "id": "predict-refusal",
+    "question": "The agent refuses in step 2. Is the reply an error or a task?",
+    "answer": "A task, in the state REJECTED. The request was handled, and the answer to it is no.",
+    "evidence": {"label": "SendMessage reply task TASK_STATE_REJECTED", "at": "/result/task/status/state", "value": "TASK_STATE_REJECTED"}
+  },
+  {
+    "id": "predict-context",
+    "question": "Step 4 sends no `contextId`. Does the task stay in its conversation?",
+    "answer": "Yes. The agent takes the contextId from the task, so step 9's list for step 3's context holds the task that step 4 completed.",
+    "evidence": {"label": "ListTasks reply tasks 2", "at": "/result/tasks/1/status/state", "value": "TASK_STATE_COMPLETED"}
+  },
+  {
+    "id": "predict-artifact",
+    "question": "After step 5's `historyLength` 1, is the artifact of step 4 still there?",
+    "answer": "Yes. historyLength limits the messages in the history, not the artifacts.",
+    "evidence": {"label": "GetTask reply task TASK_STATE_COMPLETED", "at": "/result/artifacts/0/parts/0/text", "value": "Generated text content"}
+  },
+  {
+    "id": "predict-list",
+    "question": "How many tasks does step 9 list?",
+    "answer": "Two: the canceled task and the completed one. The rejected task has another contextId, and step 1 made no task.",
+    "evidence": {"label": "ListTasks reply tasks 2", "at": "/result/totalSize", "value": 2}
+  },
+  {
+    "id": "predict-finished",
+    "question": "What does step 10 return?",
+    "answer": "Error -32004, UnsupportedOperationError. A task that has ended takes no more messages.",
+    "evidence": {"label": "SendMessage reply error -32004", "at": "/error/code", "value": -32004}
+  },
+  {
+    "id": "check-history",
+    "question": "Which message did step 5 keep in the history?",
+    "answer": "The last one, your answer to the agent's question, with the messageId tck-artifact-text-1.",
+    "evidence": {"label": "GetTask reply task TASK_STATE_COMPLETED", "at": "/result/history/0/messageId", "value": "tck-artifact-text-1"}
+  },
+  {
+    "id": "check-cancel",
+    "question": "Which state did step 8 return?",
+    "answer": "TASK_STATE_CANCELED.",
+    "evidence": {"label": "CancelTask reply task TASK_STATE_CANCELED", "at": "/result/status/state", "value": "TASK_STATE_CANCELED"}
+  }
+]

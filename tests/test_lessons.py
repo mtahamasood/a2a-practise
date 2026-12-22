@@ -97,6 +97,54 @@ class LessonsTest(unittest.TestCase):
                 f"no run block holds {wanted}",
             )
 
+    def test_lesson_02_shows_notes_check_schema_and_answers(self) -> None:
+        for name in (
+            "lessons/02-task-lifecycle.answers.json",
+            "walkthrough/02-task-lifecycle.md",
+        ):
+            self.assertTrue((ROOT / "docs" / name).is_file(), name)
+        lesson = parse((ROOT / "docs/lessons/02-task-lifecycle.md").read_text("utf-8"))
+        self.assertEqual(lesson.problems, [])
+        for command in (
+            "show --notes docs/walkthrough/02-task-lifecycle.md runs/lesson-02.jsonl",
+            "show --mermaid runs/lesson-02.jsonl",
+            "check runs/lesson-02.jsonl",
+            "schema runs/lesson-02.jsonl",
+            "answers docs/lessons/02-task-lifecycle.answers.json runs/lesson-02.jsonl",
+        ):
+            wanted = f"labtap.{command}\n"
+            self.assertTrue(
+                any(wanted in block.script for block in lesson.blocks),
+                f"no run block holds {wanted}",
+            )
+
+    def test_lesson_02_shows_every_step(self) -> None:
+        """The replies in the diagram, which G9 ties to a real run, are D6's ten."""
+        lesson = parse((ROOT / "docs/lessons/02-task-lifecycle.md").read_text("utf-8"))
+        command = "labtap.show --mermaid runs/lesson-02.jsonl\n"
+        replies = [
+            line.partition("Agent->>Client: ")[2]
+            for block in lesson.blocks
+            if command in block.script
+            for line in block.expect or []
+            if "Agent->>Client: " in line
+        ]
+        self.assertEqual(
+            replies,
+            [
+                "SendMessage reply message",
+                "SendMessage reply task TASK_STATE_REJECTED",
+                "SendMessage reply task TASK_STATE_INPUT_REQUIRED",
+                "SendMessage reply task TASK_STATE_COMPLETED",
+                "GetTask reply task TASK_STATE_COMPLETED",
+                "SendMessage reply task TASK_STATE_WORKING",
+                "GetTask reply task TASK_STATE_WORKING",
+                "CancelTask reply task TASK_STATE_CANCELED",
+                "ListTasks reply tasks 2",
+                "SendMessage reply error -32004",
+            ],
+        )
+
     def test_wrong_or_extra_output_fails(self) -> None:
         script = "printf 'one\\ntwo (3 ms)\\nthree\\n'; echo noise >&2; ls serve.py"
         for expect in (
