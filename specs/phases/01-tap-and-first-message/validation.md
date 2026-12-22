@@ -78,7 +78,7 @@ Seen to fail (each mutation applied by hand, then reverted):
 - C4 — `labtap/__main__.py`: `stop` written after closing — `tests/test_tap.py::LifecycleTest::test_signals_exit_zero_with_an_open_stream` — `fd96deb`
 - C5 — `labtap/trace.py`: the write error raised again — `tests/test_tap.py::RecordTest::test_full_disk_keeps_forwarding` — `fd96deb`
 - C6 — `labtap/agent.py`: `--public-url` left out — `tests/test_tap_e2e.py::AgentModeTest::test_card_names_the_tap` — `d4a0aa4`
-- C6 — `labtap/__main__.py`: signal handlers installed after the agent is ready — `tests/test_tap_e2e.py::AgentModeTest::test_signal_while_the_agent_starts_leaves_no_agent` — `d4a0aa4`
+- C6 — `labtap/__main__.py`: signal handlers installed after the agent is ready — `tests/test_tap_e2e.py::AgentModeTest::test_signal_while_the_agent_starts_leaves_no_agent` — `d4a0aa4`, again after the test's change in `fcc1252`
 - C7 — `labtap/frames.py`: events split on LF LF only — `tests/test_frames.py::FramesTest::test_event_split_between_segments` — `8d5ec1f`
 - C7 — `labtap/frames.py`: a cut reported as `unparsed` — `tests/test_frames.py::FramesTest::test_cut_stream_names_who_left` — `8d5ec1f`
 - C9 — `labtap/show.py`: the last frame dropped — `tests/test_show.py::ShowTest::test_timeline_has_one_line_per_frame` — `c7fed19`
@@ -105,6 +105,8 @@ CI:
 - Green on `phase-01-spec` at `7c859a3`, after the code review's fixes: run 51190953767.
 - Green on `phase-01-spec` at `de4dcc2`, after the last relay fixes: run 51192065450.
 - Green on `phase-01-spec` at `b0363e6`, with every close item in: run 51192852119.
+- Green on `phase-01-spec` at `050b34d`: run 51193918854.
+- Green on `main` at `050b34d`, the commit that closes the phase: run 51194285446.
 
 M1, size and cost: 5,501 lines added up to `8d71e7a`: 2,464 of code, 2,549 of tests and 488 of lesson
 text, against an estimate of 2,200, or 2,650 at most (R24). So the phase is about twice its
