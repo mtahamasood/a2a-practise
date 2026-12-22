@@ -83,19 +83,13 @@ class Launcher:
         self.log.close()
 
 
-def send_message(url: str, message_id: str) -> Any:
-    """One blocking `SendMessage` over JSON-RPC; returns the whole reply."""
+def call(url: str, method: str, params: dict[str, Any]) -> Any:
+    """One JSON-RPC call at version 1.0; returns the whole reply."""
     request = {
         "jsonrpc": "2.0",
         "id": str(uuid.uuid4()),
-        "method": "SendMessage",
-        "params": {
-            "message": {
-                "messageId": message_id,
-                "role": "ROLE_USER",
-                "parts": [{"text": "hello"}],
-            }
-        },
+        "method": method,
+        "params": params,
     }
     post = urllib.request.Request(
         url,
@@ -104,3 +98,14 @@ def send_message(url: str, message_id: str) -> Any:
     )
     with urllib.request.urlopen(post, timeout=LIMIT_S) as reply:
         return json.load(reply)
+
+
+def send_message(url: str, message_id: str, **fields: Any) -> Any:
+    """One blocking `SendMessage`; `fields`, such as `taskId`, join the message."""
+    message = {
+        "messageId": message_id,
+        "role": "ROLE_USER",
+        "parts": [{"text": "hello"}],
+        **fields,
+    }
+    return call(url, "SendMessage", {"message": message})

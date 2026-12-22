@@ -8,7 +8,10 @@ version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "a2a-sdk", extra = ["grpc", "http-server"] },
+    { name = "googleapis-common-protos" },
+    { name = "grpcio-tools" },
     { name = "h11" },
+    { name = "protobuf" },
     { name = "uvicorn" },
 ]
 
@@ -21,7 +24,10 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "a2a-sdk", extras = ["http-server", "grpc"], specifier = "==1.4.1" },
+    { name = "googleapis-common-protos", specifier = "==1.76.0" },
+    { name = "grpcio-tools", specifier = "==1.86.1" },
     { name = "h11", specifier = "==0.16.0" },
+    { name = "protobuf", specifier = "==7.37.0" },
     { name = "uvicorn", specifier = "==0.58.0" },
 ]
 

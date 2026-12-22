@@ -242,13 +242,5 @@ so new test methods are counted at 37, and the review's draft lesson had 467 lin
 
 ## Register rows
 
-To be added to `mission.md` when the owner approves:
-- **R32** Owner approves the phase 2 spec and its size (about 3,000 lines, not split).
-- **R33** The lab executor has four behaviours: R27's two, `lab-ask` and `lab-work` (D1).
-- **R34** Labels `task <state>` and `tasks <count>`, and `#<n>` in a notes file for the n-th
-  frame with a label. Amends phase 1 D5 and D6 (D2, D3).
-- **R35** The frame schema check runs inside G4 and G9, not as a gate of its own; `grpcio-tools`,
-  `googleapis-common-protos` and `protobuf` become direct dependencies (D5).
-
-What replaces the owner check if it is waived again is not part of this approval (J2 in
-`validation.md`).
+R32-R35 in `mission.md`, approved by the owner on 2026-12-23 (A13). What replaces the owner check if
+it is waived again is not part of that approval (J2 in `validation.md`).

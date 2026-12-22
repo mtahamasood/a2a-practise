@@ -7,7 +7,10 @@ license = "MIT"
 requires-python = "==3.12.*"
 dependencies = [
     "a2a-sdk[http-server,grpc]==1.4.1",
+    "googleapis-common-protos==1.76.0",
+    "grpcio-tools==1.86.1",
     "h11==0.16.0",
+    "protobuf==7.37.0",
     "uvicorn==0.58.0",
 ]
 
@@ -23,3 +26,8 @@ extend-exclude = ["vendor"]
 [tool.mypy]
 strict = true
 files = ["labagent", "labtap", "tests", "tools"]
+
+# They ship no type information.
+[[tool.mypy.overrides]]
+module = ["google.api.*", "google.protobuf.*", "grpc_tools.*"]
+ignore_missing_imports = true

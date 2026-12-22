@@ -11,7 +11,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPORTS = {"tck_report.html", "junitreport.xml", "compatibility.html", "compatibility.json"}
+REPORTS = {
+    "tck_report.html",
+    "junitreport.xml",
+    "compatibility.html",
+    "compatibility.json",
+}
 CONTENT = [
     ("home-directory path", rb"/(?:home|Users)/[A-Za-z0-9_][A-Za-z0-9_.-]*/"),
     ("private key", rb"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
@@ -124,7 +129,9 @@ def check_push(root: Path, remote: str, lines: list[str]) -> list[str]:
                     continue
                 seen.add((path, blob))
                 content = git(root, "cat-file", "blob", blob)
-                problems += [f"{p} (commit {commit[:12]})" for p in judge(path, content)]
+                problems += [
+                    f"{p} (commit {commit[:12]})" for p in judge(path, content)
+                ]
     return problems
 
 
