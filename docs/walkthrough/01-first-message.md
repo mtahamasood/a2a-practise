@@ -12,7 +12,7 @@ This is the well-known path: a client that knows the server's address can look f
 ## card reply HTTP 200
 
 The card. `supportedInterfaces` lists where to send messages: a `url`, a binding
-(`JSONRPC`) and a protocol version (`1.0`). Here the `url` is the tap's, not the agent's.
+(`JSONRPC`) and a protocol version (`1.0`). If the `url` is not the tap's, messages go round the tap.
 `spec:specification/a2a.proto` "Ordered list of supported interfaces. The first entry is preferred."
 
 ## SendMessage request no A2A-Version

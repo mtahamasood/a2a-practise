@@ -131,7 +131,9 @@ The same sentence exempts 0.3 clients (`spec:docs/specification.md` "0.3 will be
 But this request is a 1.0 one: it says `SendMessage`, where 0.3 says `message/send`
 (`spec:docs/whats-new-v1.md` "Operation named `message/send`").
 
-The status is 200 because JSON-RPC carries the error in the body, not in the HTTP status. The
+The status is 200 because in JSON-RPC the error travels in the body:
+`spec:docs/specification.md` "**Error Code**: Mapped to `error.code` (numeric JSON-RPC error code)".
+No clause of the specification sets the HTTP status of such a reply; 200 is what the SDK sends. The
 specification's table gives this error a code for each way A2A can travel:
 `spec:docs/specification.md` "| `VersionNotSupportedError` | `-32009` |". The `400 Bad Request` in
 the same row is for the HTTP+JSON way, which this agent does not offer.
@@ -176,7 +178,7 @@ line stands a note from `docs/walkthrough/01-first-message.md`.
       `spec:docs/specification.md` "**Well-Known URI:** Accessing `https://{server_domain}/.well-known/agent-card.json`"
   2  … ms  agent   card reply HTTP 200                              516 B  conn 0
       The card. `supportedInterfaces` lists where to send messages: a `url`, a binding
-      (`JSONRPC`) and a protocol version (`1.0`). Here the `url` is the tap's, not the agent's.
+      (`JSONRPC`) and a protocol version (`1.0`). If the `url` is not the tap's, messages go round the tap.
       `spec:specification/a2a.proto` "Ordered list of supported interfaces. The first entry is preferred."
   3  … ms  client  SendMessage request no A2A-Version               158 B  conn 1
       A JSON-RPC request: `method` is `SendMessage`, `params.message` holds your message.
@@ -232,6 +234,9 @@ fine and records nothing that matters. The first experiment shows how that happe
 ```text
 check: ok
 ```
+
+`check: ok` means that the trace holds at least one message with its reply, and that no card in it
+sends clients elsewhere. It cannot tell you that every message went through the tap.
 
 ## Read the source
 

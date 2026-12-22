@@ -103,6 +103,7 @@ CI:
 - Green on `phase-01-spec` at `c1e37db`, the first run with G8 and G9: run 51185046405.
 - Green on `phase-01-spec` at `4b8b309`, after the lesson review's fixes: run 51185268711.
 - Green on `phase-01-spec` at `7c859a3`, after the code review's fixes: run 51190953767.
+- Green on `phase-01-spec` at `de4dcc2`, after the last relay fixes: run 51192065450.
 
 M1, size and cost: 5,501 lines added up to `8d71e7a`: 2,464 of code, 2,549 of tests and 488 of lesson
 text, against an estimate of 2,200, or 2,650 at most (R24). So the phase is about twice its
@@ -112,7 +113,7 @@ estimate, mostly in tests and in the two gate tools.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | build step 1 | under 0.5 (estimate) | `a4383fb` | none | 40% at start | 20% at start |
 | 2026-12-22 | build steps 2-5 | about 0.7 | 11, `88fddf4`..`cb57023` | 5 builders | 42% to 55% | 20% to 22% |
-| 2026-12-23 | build step 6, review round, fixes, learner walk | under 1 (estimate) | `4a459e9`..`8d71e7a` | 3 reviewers, 1 walker, 6 builders | 36% to about 50% | 36% to 38% |
+| 2026-12-23 | build step 6, review round, fixes, learner walk | under 1 (estimate) | `4a459e9`..`8d71e7a` | 3 reviewers, 1 walker, 6 builders, 2 stand-ins for the owner | 36% to about 60% | 36% to 39% |
 
 M2: the whole gate took 128 s in the learner's clean clone, under load. G9 alone takes about 10 s.
 
@@ -124,3 +125,7 @@ remain are listed in the first. Decisions taken on the way: `audits/decisions-ph
 J1: `audits/learner-walk-phase-01.md`. The learner reached the end with no wrong command; four
 findings about clarity, all fixed. One of the six answers is weak evidence, because the learner's
 brief had named the error code.
+
+J2: waived by the owner (A10, R31), not passed. Two agents answered in the owner's place; their
+answers to the three questions match the expected ones. Evaluation and both reports:
+`audits/owner-check-phase-01.md`. The owner's own understanding was not checked.

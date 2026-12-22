@@ -14,7 +14,7 @@
   {
     "id": "predict-status",
     "question": "What HTTP status does the reply to step 2 have?",
-    "answer": "200. JSON-RPC carries the error in the body.",
+    "answer": "200. JSON-RPC carries the error in the body; the 200 is the SDK's choice.",
     "evidence": {"label": "SendMessage reply error -32009", "at": "status", "value": 200}
   },
   {
