@@ -5,6 +5,10 @@ with the agent by construction. A frame that cannot be checked is a fault.
 """
 
 import argparse
+import json
+import re
+import signal
+import sys
 import tempfile
 from importlib import resources
 from pathlib import Path
@@ -19,15 +23,21 @@ from google.protobuf import (
 )
 from grpc_tools import protoc
 
+from labtap.answers import same
 from labtap.frames import CARD_PATH, Frame
 from labtap.printable import printable
-from labtap.show import read_frames
+from labtap.show import _once, read_frames
 
 PROTO = Path(__file__).resolve().parents[1] / "vendor/spec/specification/a2a.proto"
 # The one required list that may be empty: there is no other way to say no task matched.
 MAY_BE_EMPTY = "lf.a2a.v1.ListTasksResponse.tasks"
 _Field = descriptor_pb2.FieldDescriptorProto
-# The plain types of the proto, as JSON; the parser checks ranges and bytes.
+# Either alphabet, padded or not; the parser drops what belongs to neither.
+BASE64 = [
+    re.compile(f"(?:{one}{{4}})*(?:{one}{{2}}(?:==)?|{one}{{3}}=?)?")
+    for one in ("[A-Za-z0-9+/]", "[A-Za-z0-9_-]")
+]
+# The plain types of the proto, as JSON.
 PLAIN: dict[int, tuple[type, str]] = {
     _Field.TYPE_STRING: (str, "a string"),
     _Field.TYPE_BYTES: (str, "a string"),
@@ -128,13 +138,20 @@ def _one(field: Any, value: Any, at: str, faults: list[str]) -> None:
     elif value is None:
         faults.append(f"{at}: null")
     elif enum := field.enum_type:
-        known = isinstance(value, str) and value in enum.values_by_name
+        # In a list: the descriptor's own map fails on a lone surrogate.
+        known = isinstance(value, str) and value in list(enum.values_by_name)
         if not known or value.endswith("_UNSPECIFIED"):
             faults.append(f"{at}: not a name of {enum.name}, or unspecified")
     elif field.type in PLAIN:
         expected, words = PLAIN[field.type]
         if type(value) is not expected:  # a bool is no integer
             faults.append(f"{at}: not {words}")
+        elif isinstance(value, int) and not -(2**31) <= value < 2**31:
+            faults.append(f"{at}: out of the range of int32")
+        elif field.type == _Field.TYPE_BYTES and not any(
+            alphabet.fullmatch(str(value)) for alphabet in BASE64
+        ):
+            faults.append(f"{at}: not base64")
 
 
 def _error(value: Any, faults: list[str]) -> None:
@@ -163,6 +180,19 @@ def _kind_of_request(frame: Frame) -> str:
     return "rpc" if method == "POST" and path == "/" else "other"
 
 
+def _no_json(name: str) -> None:
+    raise ValueError(f"{name} is no JSON")
+
+
+def _refused(body: bytes) -> str:
+    """Why a body that `json.loads` takes is still not checkable; "" if it is."""
+    try:
+        json.loads(body, object_pairs_hook=_once, parse_constant=_no_json)
+    except ValueError as error:
+        return str(error)
+    return ""
+
+
 class Schema:
     """The messages and methods of one proto file (C8)."""
 
@@ -170,7 +200,8 @@ class Schema:
         self.pool = _compile(proto)
         file = self.pool.FindFileByName(proto.name)
         self.card = file.message_types_by_name["AgentCard"]
-        self.methods = file.services_by_name["A2AService"].methods_by_name
+        # A dict: the descriptor's own map fails on a lone surrogate.
+        self.methods = dict(file.services_by_name["A2AService"].methods_by_name)
 
     def check(self, found: list[Frame]) -> list[str]:
         """One line for each fault, in the order of the frames."""
@@ -190,7 +221,7 @@ class Schema:
     def _frame(self, frame: Frame, request: Frame | None) -> list[str]:
         """The envelope of one frame, and the message in it (C7)."""
         # Only the label tells an event with no data from one with empty data.
-        no_data = frame.kind == "event" and frame.label.endswith(" event no data")
+        no_data = frame.label.endswith(" event no data") and not frame.body
         if no_data or frame.kind == "stream start":
             return []
         if frame.kind == "stream end":
@@ -207,6 +238,8 @@ class Schema:
         value = frame.json()
         if not isinstance(value, dict):
             return ["/: not a JSON object, or encoded"]
+        if why := _refused(frame.body):
+            return [f"/: {why}"]
         faults: list[str] = []
         if asked == "card":
             self._parsed(self.card, value, "", faults)
@@ -237,7 +270,7 @@ class Schema:
     def _reply(self, value: dict[str, Any], request: Any, faults: list[str]) -> None:
         sent = request.get("id") if isinstance(request, dict) else None
         got = value.get("id")
-        if "id" not in value or type(got) is not type(sent) or got != sent:
+        if "id" not in value or not same(got, sent):
             faults.append("/id: not the id of the request")
         if ("result" in value) == ("error" in value):
             faults.append("/: not exactly one of result and error")
@@ -258,9 +291,17 @@ class Schema:
         if not walked:
             message = message_factory.GetMessageClass(kind)()
             try:
-                json_format.ParseDict(value, message, descriptor_pool=self.pool)
-            except json_format.ParseError as error:
+                # No limit of its own on depth: D5 lets `metadata` hold any JSON.
+                json_format.ParseDict(
+                    value,
+                    message,
+                    descriptor_pool=self.pool,
+                    max_recursion_depth=sys.maxsize,
+                )
+            except (json_format.ParseError, OverflowError) as error:
                 walked.append(f"{at or '/'}: {error}")
+            except RecursionError:
+                walked.append(f"{at or '/'}: nested too deeply to check")
         faults += walked
 
 
@@ -268,6 +309,9 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m labtap.schema")
     parser.add_argument("trace")
     _, found = read_frames("labtap.schema", parser.parse_args(argv).trace)
+    if not PROTO.is_file():
+        print(f"labtap.schema: no {PROTO}; run scripts/bootstrap.sh", file=sys.stderr)
+        raise SystemExit(2)
     lines = Schema().check(found)
     if lines:
         print("\n".join(lines))
@@ -276,4 +320,5 @@ def main(argv: list[str] | None = None) -> None:
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # `| head` ends it without a word
     main()

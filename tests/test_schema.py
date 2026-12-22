@@ -1,14 +1,18 @@
 """The schema check against made-up frames (phase 2 D5, C6, C7, C8)."""
 
+import contextlib
+import io
 import json
+import signal
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
-from labtap.schema import PROTO, Schema
+from labtap.schema import PROTO, Schema, main
 from tests.repo import git
 from tests.traces import (
     LAST_CHUNK,
@@ -96,6 +100,13 @@ def status(**changed: Any) -> list[str]:
     return task(status={**TASK["status"], **changed})  # type: ignore[dict-item]
 
 
+def nested(depth: int) -> list[Any]:
+    value: list[Any] = []
+    for _ in range(depth - 1):
+        value = [value]
+    return value
+
+
 class MessageTest(unittest.TestCase):
     def test_each_fault_is_named_with_its_pointer(self) -> None:
         at = "1 /params/message"
@@ -132,11 +143,26 @@ class MessageTest(unittest.TestCase):
                 status(timestamp="2026-01-01T00:00:00+00:00"),
                 ["2 /result/status/timestamp"],
             ),
-            # Only the parser sees these two, and it gives no pointer of its own.
+            # Only the parser sees these three, and it gives no pointer of its own.
             "no date": (status(timestamp="soonZ"), ["2 /result"]),
+            "huge number": (said(metadata={"k": 10**400}), ["1 /params"]),
+            "too deep to check": (said(metadata={"k": nested(900)}), ["1 /params"]),
             "out of range": (
-                sent("GetTask", {"id": "t", "historyLength": 2**40}),
-                ["1 /params"],
+                sent("GetTask", {"id": "t", "historyLength": 2**31}),
+                ["1 /params/historyLength"],
+            ),
+            "out of range beside another": (
+                sent("GetTask", {"id": "t", "historyLength": -(2**40), "x": 1}),
+                ["1 /params/x", "1 /params/historyLength"],
+            ),
+            "surrogate role": (said(role="\ud800"), [f"{at}/role"]),
+            "surrogate state": (status(state="\ud800"), [state]),
+            "no base64": (said(parts=[{"raw": "!!!!"}]), [f"{at}/parts/0/raw"]),
+            "one letter": (said(parts=[{"raw": "a"}]), [f"{at}/parts/0/raw"]),
+            "both alphabets": (said(parts=[{"raw": "+/-_"}]), [f"{at}/parts/0/raw"]),
+            "base64": (
+                said(parts=[{"raw": raw} for raw in ("", "aGk=", "aGk", "-_-_")]),
+                [],
             ),
             "string type": (task(id=7), ["2 /result/id"]),
             "integer type": (
@@ -182,6 +208,7 @@ class MessageTest(unittest.TestCase):
         parts = [{"data": value, "metadata": free} for value in values]
         self.assertEqual(said(parts=parts, metadata=free), [])
         self.assertEqual(task(metadata=free), [])
+        self.assertEqual(said(metadata={"k": nested(100)}), [])
         # The other fields of type `Struct`: `params` of an extension, `header`.
         extensions = {"extensions": [{"params": free}]}
         signatures = [{"protected": "p", "signature": "s", "header": free}]
@@ -237,10 +264,23 @@ class EnvelopeTest(unittest.TestCase):
                 ["2 /error/data/1"],
             ),
             "not an object": (good, [ok], ["2 /"]),
+            "surrogate method": (
+                {**good, "method": "\ud800"},
+                ok,
+                ["1 /method", "2 /result"],
+            ),
         }
         for name, (asked, answered, expected) in cases.items():
             with self.subTest(name):
                 self.assertEqual(pointers(faults(called(asked, answered))), expected)
+        with self.subTest("1.0 is 1"):
+            self.assertEqual(faults(called(good, {**ok, "id": 1.0})), [])
+        with self.subTest("an event that names itself no data"):
+            made = Made().client(post(json.dumps(good).encode())).agent(stream_head())
+            odd = {"jsonrpc": "9", "id": 77, "result": {"no data": 1}}
+            found = pointers(faults(made.agent(chunk(event(odd)))))
+            self.assertIn("3 /jsonrpc", found)
+            self.assertIn("3 /id", found)
         with self.subTest("error with details"):
             detail = {"@type": "x", "metadata": {"errors": [None]}}
             self.assertEqual(faults(called(good, error(data=[detail]))), [])
@@ -255,7 +295,32 @@ class EnvelopeTest(unittest.TestCase):
         stream = post(json.dumps(request("SendStreamingMessage")).encode())
         unended = stream_head() + chunk(b"data: {}") + LAST_CHUNK
         gzip = ["Content-Encoding: gzip", "Content-Length: 2"]
+        nan = {"message": {**MESSAGE, "parts": [{"data": float("nan")}]}}
+        endless = {"message": {**MESSAGE, "metadata": {"k": float("-inf")}}}
+        twice = json.dumps(answer({"task": TASK}))[:-1] + ', "result": {}}'
+        method = json.dumps(request())[:-1] + ', "method": "SendMessage"}'
+        half = Made().client(sent_ok[:-5]).agent(reply(error())).end("client")
         cases = {
+            "NaN": (called(request(params=nan), error()), ["1 /"]),
+            "-Infinity": (called(request(params=endless), error()), ["1 /"]),
+            "result twice": (
+                Made().client(sent_ok).agent(reply(twice.encode())),
+                ["2 /"],
+            ),
+            "method twice": (
+                Made().client(post(method.encode())).agent(reply(error())),
+                ["1 /"],
+            ),
+            "reply to half a request": (half, ["1 /", "2 /"]),
+            **{
+                f"{line} is another path": (
+                    Made()
+                    .client(message(f"{line} HTTP/1.1", ["Host: a"]))
+                    .agent(reply(b"" if line.startswith("HEAD") else answer(TASK))),
+                    ["1 /", "2 /"],
+                )
+                for line in ("POST /v1", "PUT /", "HEAD /.well-known/agent-card.json")
+            },
             "unended event": (Made().client(stream).agent(unended), ["3 /"]),
             "cut": (Made().client(sent_ok[:-5]).end("client"), ["1 /"]),
             "no reply": (Made().client(sent_ok).end("agent"), ["2 /"]),
@@ -297,6 +362,37 @@ class EnvelopeTest(unittest.TestCase):
         self.assertIn("3 /result/id", pointers(faults(made)))
 
     def test_not_a_trace_exits_two(self) -> None:
+        with self.subTest("no proto"), tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "trace.jsonl"
+            path.write_text(called(request(), error()).text())
+            gone = Path(directory) / "a2a.proto"
+            said_ = io.StringIO()
+            with (
+                mock.patch("labtap.schema.PROTO", gone),
+                contextlib.redirect_stderr(said_),
+                self.assertRaises(SystemExit) as stopped,
+            ):
+                main([str(path)])
+            self.assertEqual(stopped.exception.code, 2)
+            self.assertEqual(said_.getvalue().count("\n"), 1)
+            self.assertIn("scripts/bootstrap.sh", said_.getvalue())
+        with self.subTest("a reader that leaves"):
+            many = {"message": MESSAGE, **{f"x{n}": 1 for n in range(5000)}}
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "trace.jsonl"
+                path.write_text(called(request(params=many), error()).text())
+                process = subprocess.Popen(
+                    [sys.executable, "-m", "labtap.schema", str(path)],
+                    cwd=ROOT,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+                assert process.stdout is not None and process.stderr is not None
+                with process.stdout, process.stderr:
+                    process.stdout.readline()
+                    process.stdout.close()
+                    self.assertEqual(process.stderr.read(), b"")
+                self.assertEqual(process.wait(timeout=30), -signal.SIGPIPE)
         for text in ("", "not a trace\n"):
             with self.subTest(text):
                 self.assertEqual(run(text), (2, ""))
