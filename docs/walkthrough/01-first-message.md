@@ -5,7 +5,7 @@
 ## card request
 
 The client asks for the Agent Card, a JSON file that describes the agent.
-Its path is fixed, so a client only needs to know the server's address.
+This is the well-known path: a client that knows the server's address can look for the card here.
 `spec:docs/specification.md` "**Well-Known URI:** Accessing `https://{server_domain}/.well-known/agent-card.json`"
 
 ## card reply HTTP 200
@@ -26,6 +26,7 @@ HTTP 200, with a JSON-RPC `error` in the body. -32009 is `VersionNotSupportedErr
 The agent read the missing header as version 0.3, as it must, and it offers only 1.0.
 `spec:docs/specification.md` "Agents MUST interpret empty value as 0.3 version."
 `spec:docs/specification.md` "If the version is not supported by the interface, agents MUST return"
+`spec:docs/specification.md` "| `VersionNotSupportedError` | `-32009` |"
 
 ## SendMessage request A2A-Version=1.0
 

@@ -2,7 +2,7 @@
 
 ## Goal
 
-Send three requests to an A2A agent with `curl`, then read every byte that crossed the wire.
+Send three requests to an A2A agent with `curl`, then read, frame by frame, what crossed the wire.
 A2A is a protocol by which a client program asks an *agent*, a server that does work, for help.
 A *JSON-RPC request* is JSON with a `method`, its `params` and an `id`, sent here by HTTP POST.
 Its reply has the same `id` and holds one of two things: a `result` or an `error`.
@@ -10,6 +10,10 @@ This agent is for testing: the start of the `messageId` you send picks what it d
 
 ## Predict
 
+Four things to know first. The agent's *card* is a JSON file in which it describes itself.
+`SendMessage` is the method that gives an agent a message. `A2A-Version` is an HTTP header in which
+a client names the protocol version it speaks. A recorder, the *tap*, will listen on
+`http://127.0.0.1:9998` and pass everything on to the agent, which has a port of its own.
 Write your answers down before you run anything.
 
 - **predict-url**: The agent's card tells a client where to send its messages. Which URL will it name?
@@ -19,11 +23,13 @@ Write your answers down before you run anything.
 
 ## Run
 
-You need the clone set up with `scripts/bootstrap.sh`, and two terminals, both at the repo root.
+You need the clone set up with `scripts/bootstrap.sh`, and two terminals at the repo root. The first
+experiment needs two more.
 
 The *tap* is a small relay. It sits between your `curl` and the agent, passes every byte on
 unchanged, and writes each one to a file, the *trace*. This command starts the tap on port
 9998 and, behind it, the agent. Run it in the first terminal and leave it running.
+If you stop it and start it again, it begins a new trace: go back to step 1.
 Type everything else in the second terminal.
 
 <!-- run: background -->
@@ -111,11 +117,17 @@ message shows that it assumed 0.3 (`sdk:utils/version_validator.py`
 
 The client made the mistake: `spec:docs/specification.md` "Clients MUST send the `A2A-Version` header with each request".
 The same sentence exempts 0.3 clients (`spec:docs/specification.md` "0.3 will be assumed for empty header").
-But this request is a 1.0 one: it says `SendMessage`, where 0.3 says `message/send`.
+But this request is a 1.0 one: it says `SendMessage`, where 0.3 says `message/send`
+(`spec:docs/whats-new-v1.md` "Operation named `message/send`").
 
-The status is 200 because JSON-RPC carries the error in the body, not in the HTTP status.
+The status is 200 because JSON-RPC carries the error in the body, not in the HTTP status. The
+specification's table gives this error a code for each way A2A can travel:
+`spec:docs/specification.md` "| `VersionNotSupportedError` | `-32009` |". The `400 Bad Request` in
+the same row is for the HTTP+JSON way, which this agent does not offer.
 
 ### Step 3: say which version you speak
+
+In expected output, `…` stands for what differs between runs.
 
 <!-- run -->
 ```sh
@@ -138,8 +150,7 @@ The ids and the time are new on every run.
 
 The tap kept everything. A *frame* is one request or one reply. The viewer prints one line per
 frame: number, time since the tap started, sender, label, body size and connection. Under each
-line stands a note from `docs/walkthrough/01-first-message.md`. In this lesson `…` stands for
-what differs between runs.
+line stands a note from `docs/walkthrough/01-first-message.md`.
 
 <!-- run -->
 ```sh
@@ -150,7 +161,7 @@ what differs between runs.
 ```text
   1  … ms  client  card request                                       0 B  conn 0
       The client asks for the Agent Card, a JSON file that describes the agent.
-      Its path is fixed, so a client only needs to know the server's address.
+      This is the well-known path: a client that knows the server's address can look for the card here.
       `spec:docs/specification.md` "**Well-Known URI:** Accessing `https://{server_domain}/.well-known/agent-card.json`"
   2  … ms  agent   card reply HTTP 200                              516 B  conn 0
       The card. `supportedInterfaces` lists where to send messages: a `url`, a binding
@@ -165,6 +176,7 @@ what differs between runs.
       The agent read the missing header as version 0.3, as it must, and it offers only 1.0.
       `spec:docs/specification.md` "Agents MUST interpret empty value as 0.3 version."
       `spec:docs/specification.md` "If the version is not supported by the interface, agents MUST return"
+      `spec:docs/specification.md` "| `VersionNotSupportedError` | `-32009` |"
   5  … ms  client  SendMessage request A2A-Version=1.0              158 B  conn 2
       The same body as before, plus one header: `A2A-Version: 1.0`.
       `spec:docs/specification.md` "Agents MUST process requests using the semantics of the requested `A2A-Version`"
@@ -176,7 +188,8 @@ what differs between runs.
 frames: 6; without a note: 0; notes not used: none
 ```
 
-To see the headers and bodies too, add `--full` to the same command.
+Run the same command once more with `--full` before `--notes`. It adds each frame's headers and
+body. Find the `A2A-Version` header in frame 5; frame 3 has none.
 
 The same frames as a sequence diagram. GitHub draws the text below as a picture.
 
@@ -228,7 +241,8 @@ Where the agent writes the card's `url`:
 ### The card bypasses the tap
 
 Start an agent that does not know about any tap, and a second tap in front of it. Both stay
-running, so give each one its own terminal. Type the `curl` commands in the second terminal.
+running, so open two more terminals at the repo root, one for each. Type the `curl` commands in the
+second terminal.
 
 <!-- run: background -->
 ```sh
@@ -306,8 +320,9 @@ curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9997/ \
 HTTP 200
 ```
 
-You get no Message, but error -32006, `InvalidAgentResponseError`. The test agent first creates
-a task for a new message (`tck:sut/a2a-python/sut_agent.py`
+You get no Message, but error -32006, `InvalidAgentResponseError`
+(`spec:docs/specification.md` "| `InvalidAgentResponseError` | `-32006` |"). The test agent first
+creates a task for a new message (`tck:sut/a2a-python/sut_agent.py`
 "await event_queue.enqueue_event(new_task_from_user_message(message))")
 and then sends a Message. The SDK refuses that:
 `sdk:server/agent_execution/active_task.py`
@@ -342,6 +357,7 @@ Press Ctrl-C in the terminals of the experiment's agent and tap.
 
 This command prints each question of the lesson, its answer, and the value in your own trace.
 It exits with status 1 if your trace shows something else.
+Here `…` hides the answers, so that you can try first.
 
 <!-- run -->
 ```sh
@@ -351,15 +367,20 @@ It exits with status 1 if your trace shows something else.
 <!-- expect -->
 ```text
 predict-url: …
-…
+    answer: …
+    in your trace: …
 predict-step-2: …
-…
+    answer: …
+    in your trace: …
 predict-status: …
-…
+    answer: …
+    in your trace: …
 predict-step-3: …
-…
+    answer: …
+    in your trace: …
 check-code: …
-…
+    answer: …
+    in your trace: …
 check-version: …
     answer: …
     in your trace: …

@@ -42,8 +42,8 @@ hook. It is the only step that uses the network. If it reports a missing submodu
 
 After setup, start with [lesson 01](docs/lessons/01-first-message.md). You fetch an agent card and
 send a message with `curl`, then read what was sent and received. The lesson uses the tap
-(`labtap`), which records what passes between client and agent. The lesson starts the tap and the
-agent for you.
+(`labtap`), which records what passes between client and agent. The lesson gives you one command that
+starts the tap, and the tap starts the agent.
 
 ## Start the reference agent
 

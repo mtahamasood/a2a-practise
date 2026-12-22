@@ -79,8 +79,13 @@ class LessonsTest(unittest.TestCase):
             self.assertTrue((ROOT / "docs" / name).is_file(), name)
         lesson = parse((ROOT / "docs/lessons/01-first-message.md").read_text("utf-8"))
         self.assertEqual(lesson.problems, [])
-        for command in ("show --notes", "show --mermaid", "check", "answers"):
-            wanted = f"labtap.{command} "
+        for command in (
+            "show --notes docs/walkthrough/01-first-message.md runs/lesson-01.jsonl",
+            "show --mermaid runs/lesson-01.jsonl",
+            "check runs/lesson-01.jsonl",
+            "answers docs/lessons/01-first-message.answers.json runs/lesson-01.jsonl",
+        ):
+            wanted = f"labtap.{command}\n"
             self.assertTrue(
                 any(wanted in block.script for block in lesson.blocks),
                 f"no run block holds {wanted}",

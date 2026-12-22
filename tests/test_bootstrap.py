@@ -130,7 +130,7 @@ class PinTest(unittest.TestCase):
             self.assertEqual(done.returncode, 0, f"{run}: {done.stderr}")
             self.assertEqual(
                 done.stdout.splitlines()[-1:],
-                ['bootstrap: done; next, see "Start the reference agent" in README.md'],
+                ['bootstrap: done; next, see "Take the first lesson" in README.md'],
             )
         self.assertTrue((self.lab / ".tck-venv" / "bin" / "pytest").exists())
         for path in SUBMODULES:
