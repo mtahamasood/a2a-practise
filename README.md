@@ -13,12 +13,11 @@ parameters, and gets back a result or an error. The
 
 ## Status
 
-Phase 0 (setup) is closed: the pins, the reference agent, the conformance run
-and the gates are in place.
+Phases 0 and 1 are closed. Phase 0 set up the pins, the reference agent, the conformance run and
+the gates. Phase 1 added [lesson 01](docs/lessons/01-first-message.md), a recorder that sits
+between a client and the agent, and a viewer for what was recorded.
 
-Phase 1 is still open. Its [lesson 01](docs/lessons/01-first-message.md) is here, with a
-recorder that sits between a client and the agent, and a viewer for what was recorded. After
-phase 1 closes comes phase 2, the life of a task: working, waiting for input, completed,
+Next is phase 2, the life of a task: working, waiting for input, completed,
 rejected and cancelled. The plan is in [`specs/roadmap.md`](specs/roadmap.md).
 
 ## Setup

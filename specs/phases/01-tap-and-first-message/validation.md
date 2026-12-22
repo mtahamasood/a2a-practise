@@ -62,7 +62,7 @@ executor or the SDK was edited; a check is still pending in G7; the Result cites
 
 ## Result
 
-- Status: open
+- Status: closed
 
 Seen to fail (each mutation applied by hand, then reverted):
 
@@ -104,6 +104,7 @@ CI:
 - Green on `phase-01-spec` at `4b8b309`, after the lesson review's fixes: run 51185268711.
 - Green on `phase-01-spec` at `7c859a3`, after the code review's fixes: run 51190953767.
 - Green on `phase-01-spec` at `de4dcc2`, after the last relay fixes: run 51192065450.
+- Green on `phase-01-spec` at `b0363e6`, with every close item in: run 51192852119.
 
 M1, size and cost: 5,501 lines added up to `8d71e7a`: 2,464 of code, 2,549 of tests and 488 of lesson
 text, against an estimate of 2,200, or 2,650 at most (R24). So the phase is about twice its
@@ -129,3 +130,6 @@ brief had named the error code.
 J2: waived by the owner (A10, R31), not passed. Two agents answered in the owner's place; their
 answers to the three questions match the expected ones. Evaluation and both reports:
 `audits/owner-check-phase-01.md`. The owner's own understanding was not checked.
+
+J3: looked at on GitHub on 2026-12-23, at `b0363e6`. The diagram draws, with its six arrows in order
+and in the right direction.
