@@ -8,6 +8,7 @@ import os
 import selectors
 import shlex
 import signal
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -35,6 +36,11 @@ except KeyboardInterrupt:
 sys.exit(int(sys.argv[1]))
 """
 PYTHON = shlex.quote(sys.executable)
+# G9 as the gate starts it, on the made-up lessons.
+G9 = (
+    "import pathlib, sys, tools.lessons as g9; "
+    "g9.ROOT = pathlib.Path(sys.argv[1]); g9.main()"
+)
 
 
 def run(script: str, expect: str | None, marker: str = "run") -> str:
@@ -141,11 +147,20 @@ class LessonsTest(unittest.TestCase):
             "1. Step:\n\n   ```sh\n   x\n   ```",
             "- ```sh\n  x\n  ```",
             "> ```sh\n> x\n> ```",
+            "1. - ```sh\n     x\n     ```\n\n```text\ny\n```",
             "<!-- not run: far off -->\n\n```sh\nx\n```",
         ):
             with self.subTest(fence):
                 problems = self.problems(f"{good}{fence}\n")
                 self.assertTrue(any("marker" in p for p in problems), problems)
+        # For a reader, the first fence ends with its quote or list item.
+        for first in ("> ```text", "- ```text", "- a\n\n  ```text"):
+            with self.subTest(first):
+                self.assert_fails(f"{good}{first}\n```sh\nx\n```\n", "not closed")
+        # Neither line closes the fence that it is in.
+        for line in ("      ```", "> ```"):
+            with self.subTest(line):
+                self.assert_passes(run(f"echo '{line}'", f"{line}\n"))
         for marker in (
             "<!-- Run -->",
             "<!--run-->",
@@ -166,7 +181,7 @@ class LessonsTest(unittest.TestCase):
 
     def test_block_without_a_real_expectation_fails(self) -> None:
         self.assert_fails(run("echo hi", None), "no expect")
-        for expect in ("…\n", "…\n\n…\n", "  …\n"):
+        for expect in ("…\n", "…\n\n…\n", "  …\n", "……\n", "… …\n", "…\n……\n"):
             with self.subTest(expect):
                 self.assert_fails(run("echo hi", expect), "only `…`")
         good = run("echo hi", "hi\n")
@@ -277,6 +292,40 @@ class LessonsTest(unittest.TestCase):
                 try:
                     problems = self.problems(text, limit_s=2)
                     self.assertEqual(problems == [], passes, problems)
+                    self.assertEqual(self.read_to_the_end(reader), b"up\n")
+                finally:
+                    os.close(reader)
+                    fifo.unlink()
+        # G9 itself, for children that left the block's group, and for signals.
+        session = "mkfifo r; setsid sh -c 'echo >r; exec sleep 100' & read _ <r; rm r"
+        for script, signum in (
+            (f"exec 3>fifo; echo up >&3; {session}", None),
+            ("exec 3>fifo; echo up >&3; set -m; sleep 100 &", None),
+            (f"exec 3>fifo; {session}; echo up >&3; sleep 100", signal.SIGTERM),
+            (f"exec 3>fifo; {session}; echo up >&3; sleep 100", signal.SIGHUP),
+        ):
+            with self.subTest(script=script, signum=signum):
+                (self.lessons / "01-x.md").write_text(run(script, ""))
+                fifo = self.root / "fifo"
+                os.mkfifo(fifo)
+                reader = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
+                try:
+                    with subprocess.Popen(
+                        [sys.executable, "-c", G9, str(self.root)],
+                        cwd=ROOT,
+                        stderr=subprocess.PIPE,
+                        text=True,
+                    ) as g9:
+                        self.addCleanup(g9.kill)
+                        if signum:
+                            with selectors.DefaultSelector() as selector:
+                                selector.register(reader, selectors.EVENT_READ)
+                                self.assertTrue(selector.select(LIMIT_S))
+                            g9.send_signal(signum)
+                        error = g9.communicate(timeout=LIMIT_S)[1]
+                    self.assertEqual(g9.returncode, 1 if signum else 0, error)
+                    if signum:
+                        self.assertIn(f"stopped by {signum.name}", error)
                     self.assertEqual(self.read_to_the_end(reader), b"up\n")
                 finally:
                     os.close(reader)

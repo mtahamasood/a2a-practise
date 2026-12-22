@@ -14,6 +14,7 @@ A lesson's author writes:
   item of this form is taken for a question.
 """
 
+import ctypes
 import json
 import os
 import queue
@@ -31,11 +32,12 @@ ROOT = Path(__file__).resolve().parents[1]
 # The longest a block may run; for a background program, the longest wait for its first
 # line, and for its exit.
 LIMIT_S = 60.0
+PR_SET_CHILD_SUBREAPER = 36  # <linux/prctl.h>
 
 SHELLS = ("sh", "bash", "shell", "console")
 # A quote or a list item may stand before a fence; a shell fence there needs a marker too.
 FENCE = re.compile(
-    r"(?P<prefix>[ \t]*(?:>[ \t]?)*(?:(?:[-*+]|\d+[.)])[ \t]+)?)"
+    r"(?P<prefix>[ \t]*(?:>[ \t]?)*(?:(?:[-*+]|\d+[.)])[ \t]+)*)"
     r"(?P<fence>`{3,}(?=[^`]*$)|~{3,})[ \t]*(?P<language>[^\s`]*)"
 )
 QUOTE = re.compile(r"^[ \t]*(?:>[ \t]?)*")
@@ -57,17 +59,23 @@ class Lesson(NamedTuple):
     problems: list[tuple[int, str]]  # line, what is wrong
 
 
-def closes(line: str, fence: str) -> bool:
-    text = QUOTE.sub("", line).rstrip()
-    return text.startswith(fence) and not text.strip(fence[0])
+def inside(line: str, prefix: str) -> str | None:
+    """The line without the quote marks and indentation of a fence that opened after
+    `prefix`; None if the line has left the quote or list item, which ends the fence.
+    """
+    marks = re.match(rf"(?:[ \t]*>[ \t]?){{{prefix.count('>')}}}", line)
+    if marks is None:
+        return None
+    text = line[marks.end() :]
+    indent = len(text) - len(text.lstrip(" \t"))
+    depth = len(re.sub(r".*>[ \t]?", "", prefix))
+    return None if text.strip() and indent < depth else text[depth:]
 
 
-def content(line: str, prefix: str) -> str:
-    """A fence's line without the quote marks or the indentation that the fence has."""
-    if ">" in prefix:
-        return QUOTE.sub("", line)
-    indent = len(line) - len(line.lstrip(" \t"))
-    return line[min(indent, len(prefix)) :]
+def closes(text: str, fence: str) -> bool:
+    bare = text.strip()
+    indent = len(text) - len(text.lstrip(" \t"))
+    return indent <= 3 and bare.startswith(fence) and not bare.strip(fence[0])
 
 
 def parse(text: str) -> Lesson:
@@ -115,14 +123,19 @@ def parse(text: str) -> Lesson:
             continue
         question = None
         fence, language = opener["fence"], opener["language"]
-        end = index
-        while end < len(lines) and not closes(lines[end], fence):
-            end += 1
-        if end == len(lines):
+        body: list[str] = []
+        closed = False
+        while index < len(lines) and not closed:
+            part = inside(lines[index], opener["prefix"])
+            if part is None:
+                break
+            index += 1
+            closed = closes(part, fence)
+            if not closed:
+                body.append(part)
+        if not closed:
             lesson.problems.append((number, "the code fence is not closed"))
             break
-        body = [content(each, opener["prefix"]) for each in lines[index:end]]
-        index = end + 1
         kind = marker[1] if marker else ""
         marker = None
         was_waiting, waiting = waiting, False
@@ -159,8 +172,8 @@ def parse(text: str) -> Lesson:
 def wrong_expectation(block: Block) -> str:
     if block.expect is None:
         return "a run block with no expect"
-    words = {line.strip() for line in block.expect}
-    if "…" in words and words <= {"…", ""}:
+    words = "".join(block.expect)
+    if "…" in words and not words.replace("…", "").strip():
         return "an expect of only `…` checks nothing"
     if block.background and len(block.expect) != 1:
         return "a background program's expect holds one line, its first"
@@ -412,15 +425,39 @@ def check(root: Path, limit_s: float = LIMIT_S) -> list[str]:
     return problems
 
 
+def adopt_orphans() -> None:
+    """A block's child that leaves its group, and then loses its parent, becomes ours."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0):
+        raise SystemExit(f"G9 failed: prctl: {os.strerror(ctypes.get_errno())}")
+
+
+def kill_children() -> None:
+    """Kills every child, and what each death hands on to us. Only for `main`, whose
+    process starts nothing but blocks.
+    """
+    with suppress(ChildProcessError):  # raised once no child is left
+        while True:
+            for listed in Path("/proc/self/task").glob("*/children"):
+                for pid in listed.read_text().split():
+                    os.kill(int(pid), signal.SIGKILL)
+            os.waitpid(-1, 0)
+
+
 def stop_on_signal(signum: int, frame: object) -> None:
     raise SystemExit(f"G9 failed: stopped by {signal.Signals(signum).name}")
 
 
 def main() -> None:
     # The blocks are in their own groups: only we can stop them, so leave by the way
-    # that does.
-    signal.signal(signal.SIGTERM, stop_on_signal)
-    problems = check(ROOT)
+    # that does. A closed terminal sends SIGHUP.
+    for signum in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(signum, stop_on_signal)
+    adopt_orphans()
+    try:
+        problems = check(ROOT)
+    finally:
+        kill_children()
     for problem in problems:
         print(f"G9 problem: {problem}")
     if problems:
