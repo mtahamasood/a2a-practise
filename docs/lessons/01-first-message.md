@@ -108,6 +108,17 @@ curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9998/ \
 HTTP 200
 ```
 
+This lesson backs what it says with citations: a file, then words from it in quotes. Search the file
+for those words. The prefix says in which folder the path starts:
+
+* `spec:` is `vendor/spec/`, the A2A specification.
+* `tck:` is `vendor/tck/`, the conformance kit, which holds the test agent's behaviour.
+* `sdk:` is the SDK, the official A2A library for Python (`a2a-sdk`), on which this agent is built.
+  `.venv/bin/python -c 'import a2a; print(a2a.__path__[0])'` prints its folder.
+* `lab:` is the root of this repo.
+
+`.venv/bin/python -m tools.citations --list` prints the line on which each quote starts now.
+
 The request failed, and the agent did what the specification says. There are two rules:
 `spec:docs/specification.md` "Agents MUST interpret empty value as 0.3 version." and
 `spec:docs/specification.md` "If the version is not supported by the interface, agents MUST return"
@@ -244,6 +255,9 @@ Start an agent that does not know about any tap, and a second tap in front of it
 running, so open two more terminals at the repo root, one for each. Type the `curl` commands in the
 second terminal.
 
+The agent also prints its own log lines (on stderr) before and after its `ready` line. The
+expected output below leaves them out.
+
 <!-- run: background -->
 ```sh
 .venv/bin/python -m labagent --port 9996
@@ -305,6 +319,9 @@ the agent itself (`--agent`) and gives it the tap's URL for the card.
 A *Message* is a direct answer with no task to follow. The test agent has a `messageId` for it,
 `tck-message-response`. Send it through the tap on 9997, which is still running. You name the
 URL yourself, so the card does not matter.
+
+The agent's terminal (port 9996) then prints a traceback and a warning. That is expected here, and
+the agent keeps running.
 
 <!-- run -->
 ```sh

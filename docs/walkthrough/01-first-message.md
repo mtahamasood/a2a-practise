@@ -1,6 +1,7 @@
 # Lesson 01: notes on each frame
 
 `python -m labtap.show --notes` prints each note under the first frame with its label.
+For what `spec:` and the other citation prefixes mean, see Step 2 of `docs/lessons/01-first-message.md`.
 
 ## card request
 
