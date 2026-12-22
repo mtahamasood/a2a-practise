@@ -1,4 +1,4 @@
-"""`labtap --agent` with the real reference agent: phase 1 D4, claim row C6.
+"""`labtap --agent` with the real reference agent: phase 1 D4 and D5, claim rows C6 and C8.
 
 Each tap gets its own process group, which its agent stays in, so "no agent is left" means
 that the group is empty. The agent is found through the tap, never by its name.
@@ -18,6 +18,7 @@ import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
+from labtap.frames import frames, read_trace
 from tests.launcher import LIMIT_S, ROOT, Launcher
 
 
@@ -107,7 +108,7 @@ class Tap(Launcher):
         super().stop()
 
 
-class AgentModeTest(unittest.TestCase):
+class Bed(unittest.TestCase):
     def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -119,6 +120,8 @@ class AgentModeTest(unittest.TestCase):
         self.addCleanup(running.stop)
         return running
 
+
+class AgentModeTest(Bed):
     def upstream(self) -> str:
         first: dict[str, str] = json.loads(self.trace.read_text().splitlines()[0])
         return first["to"]
@@ -225,6 +228,82 @@ class AgentModeTest(unittest.TestCase):
             self.assertEqual(running.result(), (1, ""))
         self.assert_one_line(running)
         self.assert_no_agent(running)
+
+
+def request(line: str, *headers: str, body: bytes = b"") -> bytes:
+    """One request on a connection of its own, which the agent ends."""
+    lines = [line, "Host: 127.0.0.1", "Connection: close", *headers]
+    lines.append(f"Content-Length: {len(body)}")
+    return "\r\n".join([*lines, "", ""]).encode() + body
+
+
+def call(method: str, message_id: str, *headers: str) -> bytes:
+    message = {
+        "messageId": message_id,
+        "role": "ROLE_USER",
+        "parts": [{"text": "hello"}],
+    }
+    params = {"message": message}
+    body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
+    headers = ("Content-Type: application/json", *headers)
+    return request("POST / HTTP/1.1", *headers, body=json.dumps(body).encode())
+
+
+# The lesson's three calls, then a stream.
+CALLS = (
+    request("GET /.well-known/agent-card.json HTTP/1.1"),
+    call("SendMessage", "tck-complete-task-1"),
+    call("SendMessage", "tck-complete-task-1", "A2A-Version: 1.0"),
+    call("SendStreamingMessage", "tck-stream-001-1", "A2A-Version: 1.0"),
+)
+LABELS = [
+    "card request",
+    "card reply HTTP 200",
+    "SendMessage request no A2A-Version",
+    "SendMessage reply error -32009",
+    "SendMessage request A2A-Version=1.0",
+    "SendMessage reply task TASK_STATE_COMPLETED",
+    # What the executor does for `tck-stream-001`, in its order.
+    "SendStreamingMessage request A2A-Version=1.0",
+    "SendStreamingMessage stream start",
+    "SendStreamingMessage event task TASK_STATE_SUBMITTED",
+    "SendStreamingMessage event statusUpdate TASK_STATE_WORKING",
+    "SendStreamingMessage event artifactUpdate",
+    "SendStreamingMessage event statusUpdate TASK_STATE_COMPLETED",
+    "SendStreamingMessage stream end",
+]
+
+
+class RecordingTest(Bed):
+    def record(self) -> list[str]:
+        """The labels of one recording of `CALLS`; its bytes are what this client saw."""
+        running = self.start()
+        port = int(running.ready().rsplit(":", 1)[1])
+        seen = []
+        for sent in CALLS:
+            with socket.create_connection(("127.0.0.1", port), LIMIT_S) as client:
+                client.sendall(sent)
+                received = b""
+                while segment := client.recv(65536):
+                    received += segment
+            seen.append({"client": sent, "agent": received})
+        self.assertEqual(running.end(signal.SIGTERM), (0, ""))
+        trace = read_trace(self.trace)
+        for conn, sides in enumerate(seen):
+            for side, data in sides.items():
+                segments = [
+                    record.data
+                    for record in trace.records
+                    if (record.kind, record.conn, record.side) == ("data", conn, side)
+                ]
+                self.assertEqual(b"".join(segments), data)
+        return [frame.label for frame in frames(trace)]
+
+    def test_labels_of_the_lesson_calls_and_a_stream(self) -> None:
+        self.assertEqual(self.record(), LABELS)
+
+    def test_second_recording_has_the_same_labels(self) -> None:
+        self.assertEqual(self.record(), self.record())
 
 
 if __name__ == "__main__":
