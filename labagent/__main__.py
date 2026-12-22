@@ -16,6 +16,8 @@ from a2a.server.tasks.inmemory_task_store import InMemoryTaskStore
 from a2a.types import AgentCapabilities, AgentCard, AgentInterface, AgentSkill
 from starlette.applications import Starlette
 
+from labagent.executor import LabExecutor
+
 HOST = "127.0.0.1"
 EXECUTOR = (
     Path(__file__).resolve().parents[1] / "vendor/tck/sut/a2a-python/sut_agent.py"
@@ -61,7 +63,7 @@ def build_card(url: str) -> AgentCard:
 
 def build_app(card: AgentCard) -> Starlette:
     handler = DefaultRequestHandler(
-        agent_executor=load_executor(),
+        agent_executor=LabExecutor(load_executor()),
         task_store=InMemoryTaskStore(),
         agent_card=card,
         validate_input_modes=True,

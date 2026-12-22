@@ -17,7 +17,7 @@ export PYTHONDONTWRITEBYTECODE=1
 python=.venv/bin/python
 
 # The tests that run the real reference agent; every other test module is a unit test.
-e2e=(tests.test_e2e tests.test_labagent tests.test_tap_e2e)
+e2e=(tests.test_e2e tests.test_executor tests.test_labagent tests.test_tap_e2e)
 unit=()
 for file in tests/test_*.py; do
   module="tests.$(basename "$file" .py)"

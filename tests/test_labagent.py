@@ -14,7 +14,7 @@ import uvicorn
 from starlette.applications import Starlette
 
 from labagent.__main__ import Server
-from tests.launcher import LIMIT_S, ROOT, Launcher
+from tests.launcher import LIMIT_S, ROOT, Launcher, call
 from tests.repo import git
 
 LISTEN = "0A"
@@ -193,6 +193,22 @@ class LifecycleTest(LauncherTest):
 
     def test_sigint_exits_zero(self) -> None:
         self.assert_exits_zero(signal.SIGINT)
+
+    def test_signals_exit_zero_with_a_working_task(self) -> None:
+        """C2: a `lab-work` task that is still open does not hold the agent."""
+        message = {
+            "messageId": "lab-work-1",
+            "role": "ROLE_USER",
+            "parts": [{"text": "hello"}],
+        }
+        params = {"message": message, "configuration": {"returnImmediately": True}}
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            with self.subTest(signum.name):
+                launcher = self.launch()
+                task = call(launcher.url, "SendMessage", params)["result"]["task"]
+                self.assertEqual(task["status"]["state"], "TASK_STATE_WORKING")
+                code, _ = launcher.end(signum)
+                self.assertEqual(code, 0, launcher.errors())
 
 
 if __name__ == "__main__":
