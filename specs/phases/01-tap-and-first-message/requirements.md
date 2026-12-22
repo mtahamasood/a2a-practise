@@ -283,14 +283,6 @@ ask the owner for a split after step 4. Nothing is deferred (R7).
 
 **Stop condition:** a stop point above, or a lesson that cannot run as written in a clean clone.
 
-## Proposed register rows
+## Register rows
 
-None is in force until the owner approves.
-
-| Id | Decision |
-| --- | --- |
-| R24 | Owner approves this spec; phase 1 may be built once phase 0 is closed. Replaces R23's figure of 1,400 lines for phase 1 with about 2,200, or 2,650 if tests run as long as phase 0's (the review counted them). Still not split: on 2026-12-22 phase 0's fixes and learner walk, this draft and its review together moved the 5-hour window from 11% to 19%. At 60% before steps 1-4 are done, the owner is asked for a split. |
-| R25 | The tap relays raw bytes; frames are parsed afterwards with `h11` 0.16.0, now a direct dependency (new `tech-stack.md` row). |
-| R26 | G7 lists missing checks as pending for the highest-numbered phase while its Status is `open`, and fails if an earlier phase is not `closed` (D13). Amends phase 0 D4. |
-| R27 | The Message reply moves to phase 2, with one lab executor for it and for `rejected`; the TCK's executor stays unchanged. Settles R18's question; amends R3 and phase 2's exit. |
-| R28 | G8 and G9 as in D11 and D12. A citation has a unique fragment and no line number, so there is no re-anchor tool. Amends the citation law. |
+R24-R28 in `mission.md`, approved by the owner on 2026-12-22 (A7).
