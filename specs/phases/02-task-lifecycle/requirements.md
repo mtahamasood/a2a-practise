@@ -117,13 +117,13 @@ locked versions.
   method's output type or an `error` with an integer `code`, a string `message` and, if there is
   `data`, a list of objects that each have `@type` (§9.5). Error details are not checked further.
 - A card request, `stream start`, `stream end` and an event with no data hold nothing to check and
-  pass. Any other frame (cut, no reply, no connection, unparsed, not JSON, another path) is a fault:
+  pass. A `stream end` that holds an unended event is a fault, and so is a trace with no frames. Any other frame (cut, no reply, no connection, unparsed, not JSON, another path) is a fault:
   a frame that could not be checked must not look checked.
 
 **The rules inside a message.** Google's parser alone lets much through, so the check walks the JSON
 beside the descriptor, and then parses it as well (types, ranges, bytes).
 - A key must be the field's camelCase name; no other key may occur; no value may be `null`, except
-  inside `metadata` and `data`, which hold any JSON.
+  inside a field that holds any JSON (`Struct` or `Value`, such as `metadata` and `data`).
 - A field marked `REQUIRED` must be there, and a required list must not be empty
   (`spec:docs/specification.md` "Arrays marked as required **MUST** contain at least one element").
   **One exception:** `ListTasksResponse.tasks` may be `[]`. No task matched, and there is no other
