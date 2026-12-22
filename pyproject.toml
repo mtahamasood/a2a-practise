@@ -7,6 +7,7 @@ license = "MIT"
 requires-python = "==3.12.*"
 dependencies = [
     "a2a-sdk[http-server,grpc]==1.4.1",
+    "h11==0.16.0",
     "uvicorn==0.58.0",
 ]
 
@@ -21,4 +22,4 @@ extend-exclude = ["vendor"]
 
 [tool.mypy]
 strict = true
-files = ["labagent", "tests", "tools"]
+files = ["labagent", "labtap", "tests", "tools"]

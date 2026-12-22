@@ -1,10 +1,14 @@
-"""C9: G7 fails on a claim row whose named check does not exist."""
+"""G7: a claim row names checks that exist (phase 0 C9); an open phase's may be pending (C15)."""
 
+import os
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from tests.repo import git
+from tests.repo import clean_env, git
 from tools.check_claims import check
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,12 +25,12 @@ class ClaimsTest(unittest.TestCase):
             phase.mkdir(parents=True)
             (phase / "validation.md").write_text(
                 "| Row | Claim | Checks | Claim? |\n| --- | --- | --- | --- |\n"
-                f"| {row} | `not/read` | {checks} | yes |\n"
+                f"| {row} | `not/read` | {checks} | yes |\n\n- Status: closed\n"
             )
             git(root, "init", "--quiet")
             git(root, "add", ".")
             (root / "tests" / "untracked.py").write_text(TARGET)
-            return check(root)
+            return check(root).problems
 
     def test_missing_target_fails(self) -> None:
         self.assertEqual(self.problems("`tests/test_a.py::Case::test_one`"), [])
@@ -66,10 +70,121 @@ class ClaimsTest(unittest.TestCase):
 
     def test_no_rows_fails(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            self.assertEqual(len(check(Path(directory))), 1)
+            self.assertEqual(len(check(Path(directory)).problems), 1)
 
     def test_repository_passes(self) -> None:
-        self.assertEqual(check(ROOT), [])
+        self.assertEqual(check(ROOT).problems, [])
+
+
+OPEN, CLOSED = "- Status: open\n", "- Status: closed\n"
+HERE = "`tests/test_a.py::Case::test_one`"
+MISSING = "`tests/test_a.py::Case::test_two`"
+
+
+class PendingTest(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        (self.root / "tests").mkdir()
+        (self.root / "tests" / "test_a.py").write_text(TARGET)
+        git(self.root, "init", "--quiet")
+        git(self.root, "add", ".")
+
+    def phase(self, name: str, status: str, checks: str = HERE) -> None:
+        folder = self.root / "specs" / "phases" / name
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "validation.md").write_text(
+            f"| C1 | a claim | {checks} | yes |\n\n## Result\n\n{status}"
+        )
+
+    def assert_one_problem(self, *parts: str) -> None:
+        report = check(self.root)
+        self.assertEqual(len(report.problems), 1, report)
+        for part in parts:
+            self.assertIn(part, report.problems[0])
+        self.assertEqual(report.pending, [])
+
+    def test_open_last_phase_is_pending(self) -> None:
+        # By number, not by name: "10-z" sorts before "9-y" as text.
+        self.phase("9-y", CLOSED)
+        self.phase("10-z", OPEN, f"{HERE}, {MISSING}, `tests/test_b.py`")
+        report = check(self.root)
+        self.assertEqual(report.problems, [])
+        self.assertEqual(len(report.pending), 2, report)
+        self.assertIn("tests/test_a.py::Case::test_two", report.pending[0])
+        self.assertIn("tests/test_b.py", report.pending[1])
+        self.assertEqual(report.phase, "10-z")
+
+    def test_earlier_phase_must_be_closed(self) -> None:
+        self.phase("00-x", OPEN)
+        self.phase("01-y", OPEN)
+        self.assert_one_problem("00-x", "closed")
+        self.phase("00-x", CLOSED, MISSING)
+        self.assert_one_problem("00-x", "test_two")
+        # A next phase that has a folder but no validation.md yet is still the last phase.
+        self.phase("00-x", CLOSED)
+        (self.root / "specs" / "phases" / "02-z").mkdir()
+        problems = check(self.root).problems
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn("01-y", problems[0])
+        self.assertIn("02-z", problems[1])
+
+    def test_closed_or_missing_status_fails(self) -> None:
+        self.phase("00-x", CLOSED, MISSING)
+        self.assert_one_problem("test_two")
+        for status in ("", "- Status: Open\n", "- Status: open, nearly\n"):
+            with self.subTest(status):
+                self.phase("00-x", status)
+                self.assert_one_problem("00-x", "Status")
+
+    def test_two_status_lines_fail(self) -> None:
+        for status in (OPEN + CLOSED, CLOSED + OPEN, OPEN + OPEN):
+            with self.subTest(status):
+                self.phase("00-x", status)
+                self.assert_one_problem("00-x", "Status")
+
+    def test_row_naming_nothing_fails_while_open(self) -> None:
+        self.phase("00-x", OPEN, "a test, later")
+        self.assert_one_problem("C1", "names no check")
+
+    def test_gate_ends_with_the_pending_count(self) -> None:
+        """The real gate.sh and G7 on this small tree; the other gates are stubs that pass."""
+        for name in ("scripts/gate.sh", "tools/__init__.py", "tools/check_claims.py"):
+            (self.root / name).parent.mkdir(exist_ok=True)
+            shutil.copy(ROOT / name, self.root / name)
+        stubs = self.root / ".venv" / "bin"
+        stubs.mkdir(parents=True)
+        for name in ("ruff", "mypy", "python"):
+            (stubs / name).write_text(
+                "#!/bin/sh\n"
+                f'case "$*" in *check_claims*) exec {sys.executable} "$@" ;; esac\n'
+            )
+            os.chmod(stubs / name, 0o755)
+
+        def gate() -> tuple[int, str]:
+            done = subprocess.run(
+                [self.root / "scripts" / "gate.sh"],
+                env=clean_env(),
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            return done.returncode, done.stdout
+
+        self.phase("00-x", OPEN, f"{MISSING}, `tests/test_b.py`")
+        status, output = gate()
+        self.assertEqual(status, 0, output)
+        self.assertIn("test_two", output)
+        self.assertEqual(
+            output.splitlines()[-1], "gate: all passed; 2 checks pending in 00-x"
+        )
+        self.phase("00-x", CLOSED)
+        self.assertEqual(gate()[1].splitlines()[-1], "gate: all passed")
+        self.phase("00-x", CLOSED, MISSING)
+        status, output = gate()
+        self.assertEqual(status, 1, output)
+        self.assertIn("test_two", output)
 
 
 if __name__ == "__main__":

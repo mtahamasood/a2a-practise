@@ -65,6 +65,8 @@ scripts/gate.sh
 ```
 
 This runs lint, types, tests, the TCK and the repo checks, and ends with `gate: all passed`.
+While a phase is being built, that line also counts the checks its spec names that are not written
+yet: `gate: all passed; <n> checks pending in <phase>`.
 `scripts/gate.sh --list` shows them without running. Run output goes under `runs/`, which git
 ignores.
 

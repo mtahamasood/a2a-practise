@@ -30,6 +30,9 @@ declare -A title=(
   [G5]="TCK conformance" [G6]="no run output tracked" [G7]="named checks exist"
 )
 
+# What G7 printed. Its last line counts the checks an open phase still owes, if any.
+claims=""
+
 run() {
   case "$1" in
     G1) .venv/bin/ruff check . ;;
@@ -38,7 +41,13 @@ run() {
     G4) "$python" -m unittest "${e2e[@]}" ;;
     G5) "$python" -m tools.g5 ;;
     G6) "$python" -m tools.no_run_output ;;
-    G7) "$python" -m tools.check_claims ;;
+    G7)
+      claims="$("$python" -m tools.check_claims)" || {
+        echo "$claims"
+        return 1
+      }
+      [ -z "$claims" ] || echo "$claims"
+      ;;
   esac
 }
 
@@ -76,4 +85,5 @@ for gate in "${gates[@]}"; do
     exit 1
   }
 done
-echo "gate: all passed"
+pending="${claims##*$'\n'}"
+echo "gate: all passed${pending:+; $pending}"

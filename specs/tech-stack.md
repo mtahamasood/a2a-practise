@@ -9,6 +9,7 @@ Locked choices. Changing a row means a register row in `mission.md` first, with 
 | Spec | `vendor/spec`: submodule `a2aproject/A2A` at tag `v1.0.1` (`3303592`) | The normative `specification/a2a.proto`, offline, citable. |
 | Conformance | `vendor/tck`: submodule `a2aproject/a2a-tck` at `5e6f37c`, own venv `.tck-venv` on Python 3.12 from the hashed `tools/tck-requirements.txt` | R13, R20. |
 | Reference agent | `labagent/` launcher + the TCK's `TckAgentExecutor`, unchanged | R3. |
+| Trace parsing | `h11` 0.16.0 | R25: the HTTP/1.1 parser uvicorn already brings; it does no I/O, so the tap's recordings are parsed afterwards. |
 | Tests | stdlib `unittest`; ruff; mypy `--strict` | No test framework to learn; same as the sister repo, where it worked. |
 | CI | GitHub Actions, uv 0.13.7, `scripts/gate.sh` as the only entry point | Local and CI run the same thing. |
 | Interop peer (phase 6) | a2a-go at a pinned tag, built with a pinned Go toolchain | R5. |
@@ -24,7 +25,8 @@ rule first needs it, together with a test that shows it failing.
   allowlist and a minimum pass count (R14, R22), and no non-loopback listener while it runs.
 - **G6** no run output tracked: nothing under `runs/`, no TCK report, no home-directory path or
   secret-shaped string in tracked files; also a pre-push hook.
-- **G7** named checks exist: every check a validation row names exists in the tree.
+- **G7** named checks exist: every check a validation row names exists in the tree. While the
+  highest-numbered phase is open, its missing checks are listed as pending (R26).
 - Later: citations resolve (phase 1), runnable lesson blocks print what the lesson says (phase 1),
   frame schema check (phase 2).
 
