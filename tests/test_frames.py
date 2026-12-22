@@ -88,6 +88,24 @@ class FramesTest(unittest.TestCase):
             [asked, asked, "SendMessage reply HTTP 200", "SendMessage no reply"],
         )
 
+    def test_bare_task_and_list_labels(self) -> None:
+        working = {"id": "x", "status": {"state": "TASK_STATE_WORKING"}}
+        cases = [
+            ("GetTask", working, "task TASK_STATE_WORKING"),
+            ("ListTasks", {"tasks": [working, working], "totalSize": 2}, "tasks 2"),
+            ("ListTasks", {"tasks": []}, "tasks 0"),
+            ("ListTasks", {"tasks": [working]}, "tasks 1"),
+            # Phase 1's labels, and what holds no state and no list.
+            ("SendMessage", {"task": working}, "task TASK_STATE_WORKING"),
+            ("SendMessage", {"message": {"parts": []}}, "message"),
+            ("GetTask", {"id": "x", "status": {"state": 2}}, "HTTP 200"),
+            ("ListTasks", {"tasks": "two", "totalSize": 2}, "HTTP 200"),
+        ]
+        for method, result, outcome in cases:
+            with self.subTest(outcome=outcome, result=result):
+                made = Made().client(rpc(method)).agent(reply({"result": result}))
+                self.assertEqual(made.labels()[1], f"{method} reply {outcome}")
+
     def test_event_split_between_segments(self) -> None:
         for newline in (b"\r\n", b"\n", b"\r"):
             body = event(task(), newline)

@@ -31,6 +31,7 @@ LABELS = [
     "SendMessage request A2A-Version=1.0",
     "SendMessage reply task TASK_STATE_COMPLETED",
 ]
+ERRED = "SendMessage reply error -32009"
 
 
 def show(text: str, *args: str, notes: str | None = None) -> tuple[int, str, str]:
@@ -208,6 +209,25 @@ def notes_for(*labels: str) -> str:
     return "".join(f"## {label}\n\nAbout: {label}\n\n" for label in labels)
 
 
+def erred(times: int) -> Made:
+    """The card, then `times` calls that all get the same labels."""
+    made = Made().client(get()).agent(card(TAP))
+    for conn in range(1, times + 1):
+        made.client(rpc("SendMessage", VERSION), conn).agent(reply(ERROR), conn)
+    return made
+
+
+def noted(out: str) -> list[tuple[int, str]]:
+    """Each note that was printed, with the number of the frame it is under."""
+    found, number = [], 0
+    for line in out.splitlines():
+        if " ms " in line:
+            number = int(line.split()[0])
+        elif line.strip().startswith("About: "):
+            found.append((number, line.strip().removeprefix("About: ")))
+    return found
+
+
 class NotesTest(unittest.TestCase):
     def test_note_follows_the_first_frame_with_its_label(self) -> None:
         made = called().client(rpc("SendMessage", VERSION), 2).agent(reply(task()), 2)
@@ -226,6 +246,51 @@ class NotesTest(unittest.TestCase):
         self.assertEqual(
             out.splitlines()[-1],
             "frames: 6; without a note: 0; notes not used: none",
+        )
+
+    def test_numbered_note_goes_to_that_frame(self) -> None:
+        notes = notes_for(*LABELS[:3], ERRED, f"{ERRED} #2", f"{ERRED} #3")
+        code, out, err = show(erred(3).text(), notes=notes)
+        self.assertEqual((code, err), (0, ""), out)
+        # The plain note, then each numbered one under the frame it counts to.
+        under = [note for note in noted(out) if ERRED in note[1]]
+        self.assertEqual(
+            under, [(4, ERRED), (6, f"{ERRED} #2"), (8, f"{ERRED} #3")], out
+        )
+        self.assertEqual(
+            out.splitlines()[-1],
+            "frames: 8; without a note: 0; notes not used: none",
+        )
+
+    def test_plain_note_goes_to_the_first_frame_without_its_own(self) -> None:
+        others = LABELS[:3]
+        code, out, _ = show(
+            erred(3).text(), notes=notes_for(*others, f"{ERRED} #1", ERRED)
+        )
+        self.assertEqual(code, 0, out)
+        under = [note for note in noted(out) if ERRED in note[1]]
+        self.assertEqual(under, [(4, f"{ERRED} #1"), (6, ERRED)], out)
+        self.assertEqual(
+            out.splitlines()[-1],
+            "frames: 8; without a note: 0; notes not used: none",
+        )
+        # Every frame has its own, so no frame takes the plain one.
+        all_own = notes_for(*others, ERRED, f"{ERRED} #1", f"{ERRED} #2")
+        code, out, _ = show(erred(2).text(), notes=all_own)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(
+            out.splitlines()[-1],
+            f"frames: 6; without a note: 0; notes not used: {ERRED}",
+        )
+
+    def test_numbered_note_without_a_frame_is_unused(self) -> None:
+        absent = [f"{ERRED} #0", f"{ERRED} #3", "no such label #1"]
+        notes = notes_for(*LABELS[:3], f"{ERRED} #2", *absent)
+        code, out, err = show(erred(2).text(), notes=notes)
+        self.assertEqual((code, err), (1, ""), out)  # the first one has no note
+        self.assertEqual(
+            out.splitlines()[-1],
+            f"frames: 6; without a note: 1; notes not used: {', '.join(absent)}",
         )
 
     def test_fences_do_not_hide_the_next_heading(self) -> None:

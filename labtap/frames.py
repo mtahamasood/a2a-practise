@@ -164,6 +164,13 @@ def _outcome(value: Any, fallback: str) -> str:
         error, result = value.get("error"), value.get("result")
         if isinstance(error, dict) and "code" in error:
             return f"error {error['code']}"
+        if isinstance(result, dict):
+            # A bare Task, as `GetTask` returns it, and a list (phase 2 D2).
+            status = result.get("status")
+            if isinstance(status, dict) and isinstance(status.get("state"), str):
+                return f"task {status['state']}"
+            if isinstance(result.get("tasks"), list):
+                return f"tasks {len(result['tasks'])}"
         if isinstance(result, dict) and len(result) == 1:
             ((key, inner),) = result.items()
             status = inner.get("status") if isinstance(inner, dict) else None

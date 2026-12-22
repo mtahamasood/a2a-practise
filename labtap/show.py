@@ -1,6 +1,6 @@
 """`python -m labtap.show <trace>`: the frames, for a learner to read (phase 1 D6, C9, C10).
 
-A timeline, with `--full` the bytes of each frame, with `--notes` the note of each label; or with
+A timeline, with `--full` the bytes of each frame, with `--notes` the note of each label, or of one frame of it (phase 2 D3); or with
 `--mermaid` a sequence diagram. What came from the wire is escaped; a note is printed as written.
 """
 
@@ -9,6 +9,7 @@ import json
 import re
 import signal
 import sys
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -144,23 +145,38 @@ def _indented(lines: list[str]) -> list[str]:
     return [INDENT + line if line else "" for line in lines]
 
 
+def note_keys(found: list[Frame], notes: dict[str, list[str]]) -> list[str | None]:
+    """The heading of the note each frame takes (phase 2 D3): `<label> #<n>` for the
+    n-th frame with the label, or else `<label>`; None if it has neither.
+    """
+    seen: Counter[str] = Counter()
+    keys: list[str | None] = []
+    for frame in found:
+        seen[frame.label] += 1
+        own = f"{frame.label} #{seen[frame.label]}"
+        key = own if own in notes else frame.label
+        keys.append(key if key in notes else None)
+    return keys
+
+
 def view(
     found: list[Frame], with_full: bool, notes: dict[str, list[str]] | None
 ) -> list[str]:
     """The timeline, and under each line what was asked for."""
     lines: list[str] = []
-    noted: set[str] = set()
-    for frame, line in zip(found, timeline(found), strict=True):
+    keys = note_keys(found, notes or {})
+    printed: set[str] = set()  # a plain note is printed once
+    for frame, key, line in zip(found, keys, timeline(found), strict=True):
         lines.append(line)
         if frame.detail:
             lines.append(f"{INDENT}why: {printable(frame.detail)}")
         if with_full:
             lines += _indented(full(frame))
-        if notes and frame.label in notes and frame.label not in noted:
-            noted.add(frame.label)
+        if notes and key is not None and key not in printed:
+            printed.add(key)
             if with_full:
                 lines.append("")
-            lines += _indented(notes[frame.label])
+            lines += _indented(notes[key])
     return lines
 
 
@@ -200,9 +216,9 @@ def main(argv: list[str] | None = None) -> None:
         print(line)
     if notes is None:
         return
-    labels = {frame.label for frame in found}
-    without = sum(frame.label not in notes for frame in found)
-    unused = ", ".join(label for label in notes if label not in labels)
+    keys = note_keys(found, notes)
+    without = keys.count(None)
+    unused = ", ".join(heading for heading in notes if heading not in set(keys))
     print(
         f"frames: {len(found)}; without a note: {without}; "
         f"notes not used: {unused or 'none'}"
