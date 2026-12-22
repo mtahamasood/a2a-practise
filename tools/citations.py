@@ -5,6 +5,8 @@ A citation is a backticked `root:path` and then a quoted fragment. The roots are
 tools.citations` reads README.md, the Markdown under docs/ and the strings of the answers files;
 `--list` prints each citation with the line the fragment starts on now.
 
+A `lab` file is one git tracks, other than the document that cites it.
+
 Fenced code blocks are skipped: what they hold is code or output, not a citation. So is a code span
 with double backticks, which can therefore show the form of a citation.
 """
@@ -19,13 +21,18 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
+from tools.check_claims import tracked, without_fences
+
 ROOT = Path(__file__).resolve().parents[1]
 SUBMODULES = ("spec", "tck")
 
-CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.DOTALL)
+# A backtick after a single backslash is a character, not the start of a span.
+CODE_SPAN = re.compile(r"(?<!`)(?<!(?<!\\)\\)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.DOTALL)
 TARGET = re.compile(r"([A-Za-z][\w-]*):(\S+)")
 FRAGMENT = re.compile(r'\s+"([^"]*)"')
-FENCE = re.compile(r" *(`{3,}|~{3,})")
+NEAR = re.compile(r"\s*(?:spec|tck|sdk|lab):\s*\S")  # meant as a citation
+# Where one ends: a blank line, or the next list item.
+BREAK = re.compile(r"(\n[ \t]*\n|\n(?=[ \t]*(?:>[ \t]*)*(?:[-*+]|\d{1,9}[.)])[ \t]))")
 
 
 class Citation(NamedTuple):
@@ -75,42 +82,37 @@ def off_pin(lab: Path, submodule: str) -> str | None:
     return None
 
 
-def without_fences(text: str) -> str:
-    """The text with fenced blocks blanked, line for line."""
-    lines = []
-    fence = ""
-    for line in text.split("\n"):
-        mark = FENCE.match(line)
-        if fence:
-            if mark and mark[1].startswith(fence) and line.strip() == mark[1]:
-                fence = ""
-            line = ""
-        elif mark:
-            fence = mark[1]
-            line = ""
-        lines.append(line)
-    return "\n".join(lines)
-
-
 def citations(text: str) -> Iterator[Citation | str]:
     """Each citation in the text, or what is wrong with one."""
     start = 0
     # By paragraph, so that a stray backtick cannot pair with one further down.
-    for paragraph in re.split(r"(\n[ \t]*\n)", text):
+    for paragraph in BREAK.split(text):
         position = 0
         while span := CODE_SPAN.search(paragraph, position):
             position = span.end()
             target = TARGET.fullmatch(span[2]) if span[1] == "`" else None
+            line = text.count("\n", 0, start + span.start()) + 1
             if target is None:
+                if span[1] == "`" and NEAR.match(span[2]):
+                    yield f"{line}: `{span[2]}`: not a citation: check its spaces"
                 continue
             root, path = target[1], target[2]
             quoted = FRAGMENT.match(paragraph, position)
-            line = text.count("\n", 0, start + span.start()) + 1
             known = root in (*SUBMODULES, "sdk", "lab")
             if quoted:
                 position = quoted.end()
-                if known:
-                    yield Citation(line, root, path, " ".join(quoted[1].split()))
+                fragment = quoted[1]
+                # In a block quote, a wrapped fragment picks up the quote marks.
+                before = paragraph[: span.start()].rpartition("\n")[2]
+                if depth := before[: len(before) - len(before.lstrip(" \t>"))].count(
+                    ">"
+                ):
+                    marks = rf"\n(?:[ \t]*>[ \t]?){{1,{depth}}}"
+                    fragment = re.sub(marks, "\n", fragment)
+                if known and paragraph[position : position + 1].isalnum():
+                    yield f"{line}: `{span[2]}`: the fragment is cut at a quote in it"
+                elif known:
+                    yield Citation(line, root, path, " ".join(fragment.split()))
                 else:
                     yield f"{line}: `{span[2]}`: unknown root"
             elif known:
@@ -118,7 +120,7 @@ def citations(text: str) -> Iterator[Citation | str]:
         start += len(paragraph)
 
 
-def resolve(citation: Citation, folder: Path) -> int | str:
+def resolve(citation: Citation, folder: Path, document: Path) -> int | str:
     """The line the fragment starts on, or why it does not resolve."""
     if citation.fragment is None:
         return "no fragment in quotes after it"
@@ -129,6 +131,11 @@ def resolve(citation: Citation, folder: Path) -> int | str:
         return "the path lies outside its root"
     if not file.is_file():
         return "no such file"
+    if citation.root == "lab":
+        if file == document.resolve():
+            return "a document cannot cite itself"
+        if not tracked(folder, file.relative_to(folder.resolve()).as_posix()):
+            return "git does not track it"
     source = file.read_text(errors="replace")
     words = list(re.finditer(r"\S+", source))
     flat = " ".join(word[0] for word in words)
@@ -201,7 +208,7 @@ def check(lab: Path, roots: Mapping[str, Path]) -> Report:
                             problems.append(f"{pins[root]}")
                     if pins[root]:
                         continue
-                line = resolve(citation, roots[root])
+                line = resolve(citation, roots[root], document)
                 target = f"{root}:{citation.path}"
                 if isinstance(line, str):
                     problems.append(f"{at}: `{target}`: {line}")

@@ -53,7 +53,7 @@ class ClaimsTest(unittest.TestCase):
                 self.assertIn("C1", problems[0])
 
     def test_malformed_row_id_fails(self) -> None:
-        for row in ("**C3**", "C4a", "C1, C2"):
+        for row in ("**C3**", "C4a", "C1, C2", "c3", "C 3"):
             with self.subTest(row):
                 problems = self.problems("`tests/test_b.py`", row)
                 # The bad row, and, with no other row in the file, no claim row.
@@ -122,6 +122,19 @@ class PendingTest(unittest.TestCase):
         self.assert_one_problem("00-x", "closed")
         self.phase("00-x", CLOSED, MISSING)
         self.assert_one_problem("00-x", "test_two")
+        # Only the last phase may wait, even while an earlier one says `open`.
+        self.phase("00-x", OPEN, MISSING)
+        report = check(self.root)
+        self.assertEqual((len(report.problems), report.pending), (2, []), report)
+        # Each phase needs a row of its own, not one in a fence or a comment.
+        row = "| C1 | a claim | `tests/test_a.py` | yes |"
+        for rows in ("", f"```\n{row}\n```", f"<!--\n{row}\n-->"):
+            with self.subTest(rows):
+                spec = self.root / "specs" / "phases" / "01-y" / "validation.md"
+                spec.write_text(f"{rows}\n\n{OPEN}")
+                self.phase("00-x", CLOSED)
+                self.assert_one_problem("01-y", "no claim row")
+        self.phase("01-y", OPEN)
         # A next phase that has a folder but no validation.md yet is still the last phase.
         self.phase("00-x", CLOSED)
         (self.root / "specs" / "phases" / "02-z").mkdir()
@@ -133,13 +146,26 @@ class PendingTest(unittest.TestCase):
     def test_closed_or_missing_status_fails(self) -> None:
         self.phase("00-x", CLOSED, MISSING)
         self.assert_one_problem("test_two")
-        for status in ("", "- Status: Open\n", "- Status: open, nearly\n"):
+        for status in (
+            "",
+            "- Status: Open\n",
+            "- Status: open, nearly\n",
+            f"```text\n{CLOSED}```\n",
+            f"<!--\n{CLOSED}-->\n",
+        ):
             with self.subTest(status):
                 self.phase("00-x", status)
                 self.assert_one_problem("00-x", "Status")
 
     def test_two_status_lines_fail(self) -> None:
-        for status in (OPEN + CLOSED, CLOSED + OPEN, OPEN + OPEN):
+        for status in (
+            OPEN + CLOSED,
+            CLOSED + OPEN,
+            OPEN + OPEN,
+            f"{OPEN}  {CLOSED}",
+            f"{OPEN}* Status: closed\n",
+            f"{CLOSED}```\n{OPEN}```\n",
+        ):
             with self.subTest(status):
                 self.phase("00-x", status)
                 self.assert_one_problem("00-x", "Status")

@@ -28,6 +28,8 @@ class CitationsTest(unittest.TestCase):
         self.lab = self.roots["lab"]
         for folder in self.roots.values():
             self.write(folder / "source.md", SOURCE)
+        git(self.lab, "init", "--quiet")
+        git(self.lab, "add", "source.md")
 
     def write(self, file: Path, text: str) -> None:
         file.parent.mkdir(parents=True, exist_ok=True)
@@ -56,12 +58,18 @@ class CitationsTest(unittest.TestCase):
             '`ready http://127.0.0.1:<port>` "as is". The form is\n'
             '`` `root:path` "fragment" ``.\n'
             '```text\n`lab:absent.md` "in a fence"\n```\n'
+            '````md\n```\n```sh\n`lab:absent.md` "still in it"\n````\n'
+            '- ```sh\n  `lab:absent.md` "in a list"\n  ```\n'
+            '> ~~~\n> `lab:absent.md` "in a quote"\n> ~~~\n\n'
+            "The \\` key, the `lab:` root, and, wrapped in a quote:\n\n"
+            '> `lab:source.md` "agents MUST\n> return an error"\n'
         )
         report = self.report("\n\n".join([*good, ordinary]))
         self.assertEqual(report.problems, [])
-        self.assertEqual(len(report.found), 4)
+        self.assertEqual(len(report.found), 5)
 
         self.write(self.top / "outside.md", "first line\n")
+        self.write(self.lab / "untracked.md", "first line\n")
         (self.lab / "link.md").symlink_to(self.top / "outside.md")
         for citation, word in (
             ('`lab:absent.md` "first line"', "no such file"),
@@ -74,9 +82,30 @@ class CitationsTest(unittest.TestCase):
             ("`spec:source.md`", "no fragment"),
             ('`web:source.md` "first line"', "unknown root"),
             ('`web:source.md`\n"first line"', "unknown root"),
+            ('`lab: absent.md` "nowhere"', "not a citation"),
+            ('`lab:absent.md ` "nowhere"', "not a citation"),
+            ('`lab:my file.md` "nowhere"', "not a citation"),
+            ('- a ` mark\n- `lab:absent.md` "nowhere"', "no such file"),
+            ('the \\` key and `lab:absent.md` "nowhere"', "no such file"),
+            ('`lab:source.md` "agents "MUST" return"', "cut at a quote"),
+            ('`lab:untracked.md` "first line"', "does not track"),
+            ('`lab:README.md` "cites itself"', "itself"),
         ):
             with self.subTest(citation):
                 self.assert_one_problem(self.report(f"{GOOD}\n\n{citation}"), word)
+        # None of these may hide what follows it.
+        for before in (
+            "- ```sh\n  ls\n  ```",
+            "1. ```sh\n   ls\n   ```",
+            "> ```sh\n> ls\n> ```",
+            "``` a``b ``` is a span",
+            "```text\n      ```\n```",
+            "- ```sh\n  never closed",
+            "> ```sh\n> never closed",
+        ):
+            with self.subTest(before):
+                text = f'{GOOD}\n\n{before}\n\n`lab:absent.md` "nowhere"'
+                self.assert_one_problem(self.report(text), "no such file")
 
     def test_answers_strings_are_read(self) -> None:
         answers = "docs/lessons/01.answers.json"
