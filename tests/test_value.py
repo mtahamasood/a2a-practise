@@ -67,6 +67,16 @@ class ValueTest(unittest.TestCase):
                 code, out, err = value(asked("x"), label, pointer)
                 self.assertEqual((code, out, err.count("\n")), (1, "", 1), err)
 
+    def test_a_value_that_json_cannot_hold_exits_one(self) -> None:
+        for number in (float("inf"), float("-inf"), float("nan")):
+            with self.subTest(number):
+                status = {"state": "TASK_STATE_INPUT_REQUIRED"}
+                task = {"status": status, "history": [number]}
+                made = Made().client(rpc()).agent(reply({"result": {"task": task}}))
+                code, out, err = value(made.text(), LABEL, "/result/task/history")
+                self.assertEqual((code, out, err.count("\n")), (1, "", 1), err)
+                self.assertIn("not JSON compliant", err)
+
     def test_not_a_trace_exits_two(self) -> None:
         code, out, err = value("hello\n", LABEL, "/result/task/id")
         self.assertEqual((code, out, err.count("\n")), (2, "", 1), err)

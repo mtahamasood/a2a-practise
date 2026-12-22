@@ -23,10 +23,16 @@ def main(argv: list[str] | None = None) -> None:
             raise Missing(f"not a JSON pointer: {args.pointer}")
         # `found_value` takes the first frame with the label; here the newest counts.
         value = found_value(found[::-1], args.label, args.pointer)
-    except Missing as error:
+        # `1e999` is read as infinity, and JSON has no word for it.
+        text = (
+            printable(value)
+            if isinstance(value, str)
+            else json.dumps(value, allow_nan=False)
+        )
+    except (Missing, ValueError) as error:
         print(printable(f"labtap.value: {error}"), file=sys.stderr)
         raise SystemExit(1) from None
-    print(printable(value) if isinstance(value, str) else json.dumps(value))
+    print(text)
 
 
 if __name__ == "__main__":
