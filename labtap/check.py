@@ -8,11 +8,7 @@ import sys
 from urllib.parse import urlsplit
 
 from labtap.frames import Frame, NotATrace, frames, read_trace
-
-
-def _printable(text: str) -> str:
-    """What came from the wire, with control and non-ASCII characters escaped."""
-    return text.encode("unicode_escape").decode("ascii")
+from labtap.printable import printable
 
 
 def _address(url: str) -> tuple[str, str, str, str]:
@@ -70,13 +66,13 @@ def problem(listen: str, found: list[Frame]) -> str | None:
         if frame.kind == "unparsed":
             return (
                 f"an unparsed frame on connection {frame.conn}: "
-                f"{_printable(frame.detail)}"
+                f"{printable(frame.detail)}"
             )
     urls = card_urls(found)
     other = [url for url in urls if _address(url) != _address(listen)]
     named = (
-        f"the card sends clients to {_printable((other or urls)[0])}, "
-        f"and this tap is {_printable(listen)}"
+        f"the card sends clients to {printable((other or urls)[0])}, "
+        f"and this tap is {printable(listen)}"
         if urls
         else ""
     )
@@ -97,7 +93,7 @@ def main(argv: list[str] | None = None) -> None:
         trace = read_trace(arguments[0])
         why = problem(trace.listen, frames(trace))
     except NotATrace as error:
-        why = _printable(f"{arguments[0]} is not a trace: {error}")
+        why = printable(f"{arguments[0]} is not a trace: {error}")
     print(f"check: {why or 'ok'}")
     if why:
         raise SystemExit(1)
