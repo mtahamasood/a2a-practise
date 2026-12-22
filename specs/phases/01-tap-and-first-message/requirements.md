@@ -59,6 +59,8 @@ Every record has `seq` (from 0), `ms` (since the tap started, monotonic, three d
 | `stop` | none | last record of a clean stop |
 - An end or an error while reading names the side that was read. An error while writing names the
   side that was written to. The first `end` or `lost` of a connection therefore says who left.
+- After a failed write, what that side had already sent is still read, recorded and forwarded. So
+  `data` from a side may follow its `lost`: an agent that refuses an upload early and closes (R30).
 - `bytes` is the segment decoded as Latin-1; the file uses ASCII escapes. Every byte survives, HTTP
   stays readable, and no odd character splits a line.
 - A segment is recorded and flushed before it is forwarded, so a cause comes before its effect.
@@ -107,6 +109,8 @@ the key inside `result` with its `status.state` if it has one (`task TASK_STATE_
 `message`); or else `HTTP <status>` for a reply and `other data` for an event. Characters outside
 `A-Z a-z 0-9 space . _ = / + -` become `?`, and a label stops at 80.
 - An early end of a message is a cut, not `unparsed`. `cut by tap` means that `stop` came first.
+  If the client ends its side first and the agent then cuts its reply short, the label still says
+  `cut by client`: the first end names who left (R30).
 - An exchange still open where the trace ends has only the frames it has. A trace with no `stop` is
   normal (the tap is running, or was killed). If its last line is incomplete, that line is ignored
   and the viewer says so in one line on stderr.
@@ -285,4 +289,5 @@ ask the owner for a split after step 4. Nothing is deferred (R7).
 
 ## Register rows
 
-R24-R28 in `mission.md`, approved by the owner on 2026-12-22 (A7).
+R24-R28 in `mission.md`, approved by the owner on 2026-12-22 (A7). R30, taken during the review round
+under A9, clarifies D3 and D5.
