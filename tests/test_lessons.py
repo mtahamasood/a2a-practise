@@ -1,0 +1,278 @@
+"""G9: a lesson's `run` blocks print what the lesson says, and leave nothing behind (phase 1 C14).
+
+The lessons here are made up, each in its own temporary directory. No port is used.
+"""
+
+import json
+import os
+import selectors
+import shlex
+import signal
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.lessons import check
+
+# The longest any one wait may take before the test fails.
+LIMIT_S = 30.0
+
+# A background program: one line, then up until SIGINT; exits with its first argument.
+# It relies on Python's own SIGINT handler, as most programs do. The wake-up fd, unlike
+# `signal.pause`, also sees a signal that lands before the wait begins.
+SERVE = """\
+import os, select, signal, sys
+reader, writer = os.pipe()
+os.set_blocking(writer, False)
+signal.set_wakeup_fd(writer)
+try:
+    open("pid", "w").write(str(os.getpid()))
+    print("ready 1", flush=True)
+    select.select([reader], [], [])
+except KeyboardInterrupt:
+    pass
+sys.exit(int(sys.argv[1]))
+"""
+PYTHON = shlex.quote(sys.executable)
+
+
+def run(script: str, expect: str | None, marker: str = "run") -> str:
+    block = f"<!-- {marker} -->\n```sh\n{script}\n```\n"
+    if expect is None:
+        return block
+    return f"{block}\n<!-- expect -->\n```text\n{expect}```\n"
+
+
+def background(script: str, expect: str = "ready …\n") -> str:
+    return run(script, expect, "run: background")
+
+
+class LessonsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.lessons = self.root / "docs" / "lessons"
+        self.lessons.mkdir(parents=True)
+        (self.root / "serve.py").write_text(SERVE)
+
+    def problems(self, text: str, limit_s: float = LIMIT_S) -> list[str]:
+        (self.lessons / "01-x.md").write_text(text)
+        return check(self.root, limit_s)
+
+    def assert_passes(self, text: str) -> None:
+        self.assertEqual(self.problems(text), [])
+
+    def assert_fails(self, text: str, *parts: str, limit_s: float = LIMIT_S) -> None:
+        problems = self.problems(text, limit_s)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("docs/lessons/01-x.md:", problems[0])
+        for part in parts:
+            self.assertIn(part, problems[0])
+
+    def test_wrong_or_extra_output_fails(self) -> None:
+        script = "printf 'one\\ntwo (3 ms)\\nthree\\n'; echo noise >&2; ls serve.py"
+        for expect in (
+            "one\ntwo (3 ms)\nthree\nserve.py\n",
+            "one\ntwo (… ms)\nthree\n…\n",
+            "…\nserve.py\n",
+            "one\n…\ntwo…\n…\nthree\n…\nserve.py\n…\n",
+        ):
+            with self.subTest(expect):
+                self.assert_passes(run(script, expect))
+        for expect in (
+            "one\ntwo (4 ms)\nthree\nserve.py\n",
+            "one\ntwo\nthree\nserve.py\n",
+            "one\ntwo (3 ms)\nthree\n",
+            "two (3 ms)\nthree\nserve.py\n",
+            "one\nthree\nserve.py\n",
+            "one\ntwo (3 ms)\nthree\nserve.py\nfour\n",
+            "one…three\n…\n",
+            "one\ntwo (3 ms)\nthree\nserve.py\n\n",
+        ):
+            with self.subTest(expect):
+                self.assert_fails(run(script, expect), ":2:", "two (3 ms)", "noise")
+        self.assert_passes(run("true", ""))
+        self.assert_fails(run("echo a.c", "abc\n"), "a.c")
+
+    def test_failing_command_in_the_middle_fails(self) -> None:
+        for script in ("false\necho done", "false | cat\necho done"):
+            with self.subTest(script):
+                self.assert_fails(run(script, "…done\n"), "status 1")
+        # The next block would fail too; the lesson stops at the first one that does.
+        two = run("echo oops >&2; exit 3", "x\n") + run("touch ran", "")
+        self.assert_fails(two, "status 3", "oops")
+        self.assertFalse((self.root / "ran").exists())
+        self.assert_fails(run("sleep 100", ""), "longer than 0.2 s", limit_s=0.2)
+
+    def test_unmarked_block_fails(self) -> None:
+        good = run("echo hi", "hi\n")
+        self.assert_passes(
+            good + "<!-- not run: needs a browser -->\n```bash\nx\n```\n"
+        )
+        self.assert_passes(good + "```text\nx\n```\n````md\n```sh\nx\n```\n````\n")
+        for fence in (
+            "```sh\nx\n```",
+            "```bash\nx\n```",
+            "```shell\nx\n```",
+            "```console\n$ x\n```",
+            "~~~ sh\nx\n~~~",
+            "1. Step:\n\n   ```sh\n   x\n   ```",
+            "- ```sh\n  x\n  ```",
+            "> ```sh\n> x\n> ```",
+            "<!-- not run: far off -->\n\n```sh\nx\n```",
+        ):
+            with self.subTest(fence):
+                problems = self.problems(f"{good}{fence}\n")
+                self.assertTrue(any("marker" in p for p in problems), problems)
+        for marker in (
+            "<!-- Run -->",
+            "<!--run-->",
+            "<!-- run: foreground -->",
+            "<!-- run -->.",
+            "<!-- not run -->",
+            "<!-- not run:  -->",
+            "<!-- expected -->",
+        ):
+            with self.subTest(marker):
+                problems = self.problems(f"{good}\n{marker}\n")
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn("not a marker", problems[0])
+        self.assert_fails(good + "\n<!-- run -->\ntext\n", "no code fence")
+        bash = good.replace("```sh", "```bash")
+        self.assert_fails(bash, "`sh` fence")
+        self.assert_fails(good + "```sh\n", "not closed")
+
+    def test_block_without_a_real_expectation_fails(self) -> None:
+        self.assert_fails(run("echo hi", None), "no expect")
+        for expect in ("…\n", "…\n\n…\n", "  …\n"):
+            with self.subTest(expect):
+                self.assert_fails(run("echo hi", expect), "only `…`")
+        good = run("echo hi", "hi\n")
+        stray = "\n<!-- expect -->\n```text\nhi\n```\n"
+        self.assert_fails(good + stray, "right after a run block")
+        apart = good.replace("\n<!-- expect -->", "Some words.\n<!-- expect -->")
+        problems = self.problems(apart)
+        self.assertEqual(len(problems), 2, problems)
+        self.assert_fails(good.replace("```text", "```json"), "`text` or `mermaid`")
+        self.assert_passes(good.replace("```text", "```mermaid"))
+        for text in ("# Words only\n", "<!-- not run: no -->\n```sh\nx\n```\n"):
+            with self.subTest(text):
+                self.assert_fails(text, "no run block")
+        self.assert_fails(background("true", "a\nb\n"), "one line")
+
+    def test_background_program_must_exit_zero(self) -> None:
+        serve = f"{PYTHON} serve.py"
+        later = run("cat pid >/dev/null; echo next", "next\n")
+        # With one command, bash execs it; with two, bash stays in front of it.
+        for script in (f"{serve} 0", f"{serve} 0\n:"):
+            with self.subTest(script):
+                self.assert_passes(background(script) + later)
+        for script in (f"{serve} 3", f"{serve} 3\n:"):
+            with self.subTest(script):
+                self.assert_fails(background(script) + later, "status 3")
+        # Stopped, and its status checked, when a later block failed too.
+        problems = self.problems(background(f"{serve} 3") + run("false", ""))
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn("status 3", problems[1])
+        # It dies before its line, as a tap does on a busy port: no later block runs.
+        busy = background("echo port busy >&2; exit 1") + run("touch ran", "")
+        self.assert_fails(busy, "printed nothing", "status 1", "port busy")
+        self.assertFalse((self.root / "ran").exists())
+        wrong = background(f"{serve} 0", "steady\n") + run("touch ran", "")
+        self.assert_fails(wrong, "steady", "ready 1")
+        self.assertFalse((self.root / "ran").exists())
+        # It ends after its line, before the lesson does.
+        early = background("echo $$ >pid; echo ready 1; echo gone >&2")
+        wait = "import os, select; fd = os.pidfd_open(int(open('pid').read()))"
+        gone = run(f'{PYTHON} -c "{wait}; select.select([fd], [], [])"', "")
+        self.assert_fails(early + gone, "before the end", "gone")
+        deaf = background("trap '' INT; echo ready 1; sleep 100")
+        self.assert_fails(deaf, "did not exit", limit_s=2)
+        closed = background("echo closed >&2; exec >&-; sleep 100")
+        self.assert_fails(closed, "still running", "closed", limit_s=0.2)
+        silent = background("echo waiting >&2; sleep 100")
+        self.assert_fails(silent, "no line", "waiting", limit_s=0.2)
+        # A shell that starts G9 in the background leaves SIGINT ignored.
+        before = signal.signal(signal.SIGINT, signal.SIG_IGN)
+        self.addCleanup(signal.signal, signal.SIGINT, before)
+        self.assertEqual(self.problems(background(f"{serve} 0"), limit_s=5), [])
+        self.assertEqual(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+
+    def test_questions_must_match_the_answers(self) -> None:
+        good = run("echo hi", "hi\n")
+        asked = (
+            "- **q1**: Where does the\n  client post?\n- **q-2**: Why?\n\n"
+            "- **Not a question.** Nor is **this**: one.\n\n```text\n- **q9**: No?\n```\n"
+        )
+        answers = [
+            {"id": "q-2", "question": "Why?", "answer": "a", "evidence": {}},
+            {"id": "q1", "question": "Where does the client post?"},
+        ]
+        file = self.lessons / "01-x.answers.json"
+        file.write_text(json.dumps(answers))
+        self.assert_passes(good + asked)
+        for text, part in (
+            (asked.replace("Why?", "Why not?"), "q-2"),
+            (asked.replace("- **q-2**: Why?\n", ""), "q-2"),
+            (asked + "\n- **q3**: And?\n", "q3"),
+            (asked + "\n- **q1**: Where does the client post?\n", "twice"),
+            ("", "q1"),
+        ):
+            with self.subTest(part=part, text=text):
+                problems = self.problems(good + text)
+                self.assertTrue(problems)
+                self.assertIn(part, "\n".join(problems))
+        number = '[{"id": 1, "question": "Why?"}]'
+        for content in ("{}", "[1]", "not json", '[{"id": "q1"}]', number):
+            with self.subTest(content):
+                file.write_text(content)
+                self.assert_fails(good, "answers.json")
+        file.write_text(json.dumps([*answers, answers[0]]))
+        self.assert_fails(good + asked, "twice")
+        file.unlink()
+        self.assert_fails(good + asked, "no answers file")
+
+    def test_no_lessons_fails(self) -> None:
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("docs/lessons", problems[0])
+
+    def test_nothing_is_left_running(self) -> None:
+        # Each left-behind child holds the write end of a FIFO, and stdout: end of file
+        # on the FIFO says that it is gone, and G9 must not wait for stdout's.
+        leave = "exec 3>fifo; echo up >&3; sleep 100 &"
+        for text, passes in (
+            (run(leave, ""), True),
+            (run(f"{leave}\nfalse", ""), False),
+            (run(f"{leave}\nwait", ""), False),
+            (background(f"{leave}\necho ready 1\nwait"), False),
+            (background(f"{leave}\n{PYTHON} serve.py 0"), True),
+        ):
+            with self.subTest(text):
+                fifo = self.root / "fifo"
+                os.mkfifo(fifo)
+                reader = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
+                try:
+                    problems = self.problems(text, limit_s=2)
+                    self.assertEqual(problems == [], passes, problems)
+                    self.assertEqual(self.read_to_the_end(reader), b"up\n")
+                finally:
+                    os.close(reader)
+                    fifo.unlink()
+
+    def read_to_the_end(self, reader: int) -> bytes:
+        data = b""
+        with selectors.DefaultSelector() as selector:
+            selector.register(reader, selectors.EVENT_READ)
+            while True:
+                self.assertTrue(selector.select(LIMIT_S), "a child is still running")
+                chunk = os.read(reader, 100)
+                if not chunk:
+                    return data
+                data += chunk
+
+
+if __name__ == "__main__":
+    unittest.main()
