@@ -1,0 +1,38 @@
+[
+  {
+    "id": "predict-url",
+    "question": "The agent's card tells a client where to send its messages. Which URL will it name?",
+    "answer": "http://127.0.0.1:9998, the tap's address. The agent was told to publish it, so a client that follows the card goes through the tap.",
+    "evidence": {"label": "card reply HTTP 200", "at": "/supportedInterfaces/0/url", "value": "http://127.0.0.1:9998"}
+  },
+  {
+    "id": "predict-step-2",
+    "question": "Step 2 sends `SendMessage` with no `A2A-Version` header. Does it succeed?",
+    "answer": "No. The agent reads the missing header as version 0.3, which it does not offer.",
+    "evidence": {"label": "SendMessage reply error -32009", "at": "/error/data/0/reason", "value": "VERSION_NOT_SUPPORTED"}
+  },
+  {
+    "id": "predict-status",
+    "question": "What HTTP status does the reply to step 2 have?",
+    "answer": "200. JSON-RPC carries the error in the body.",
+    "evidence": {"label": "SendMessage reply error -32009", "at": "status", "value": 200}
+  },
+  {
+    "id": "predict-step-3",
+    "question": "Step 3 is step 2 with `A2A-Version: 1.0`. What does it return?",
+    "answer": "A Task that is already completed.",
+    "evidence": {"label": "SendMessage reply task TASK_STATE_COMPLETED", "at": "/result/task/status/state", "value": "TASK_STATE_COMPLETED"}
+  },
+  {
+    "id": "check-code",
+    "question": "What is the error code of step 2's reply?",
+    "answer": "-32009, VersionNotSupportedError.",
+    "evidence": {"label": "SendMessage reply error -32009", "at": "/error/code", "value": -32009}
+  },
+  {
+    "id": "check-version",
+    "question": "Which protocol version did the agent assume in step 2?",
+    "answer": "0.3. The error message names it.",
+    "evidence": {"label": "SendMessage reply error -32009", "at": "/error/message", "value": "A2A version '0.3' is not supported by this handler. Expected version '1.0'."}
+  }
+]

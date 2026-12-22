@@ -13,7 +13,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.lessons import check
+from tools.lessons import ROOT, check, parse
 
 # The longest any one wait may take before the test fails.
 LIMIT_S = 30.0
@@ -70,6 +70,21 @@ class LessonsTest(unittest.TestCase):
         self.assertIn("docs/lessons/01-x.md:", problems[0])
         for part in parts:
             self.assertIn(part, problems[0])
+
+    def test_lesson_01_shows_notes_check_and_answers(self) -> None:
+        for name in (
+            "lessons/01-first-message.answers.json",
+            "walkthrough/01-first-message.md",
+        ):
+            self.assertTrue((ROOT / "docs" / name).is_file(), name)
+        lesson = parse((ROOT / "docs/lessons/01-first-message.md").read_text("utf-8"))
+        self.assertEqual(lesson.problems, [])
+        for command in ("show --notes", "show --mermaid", "check", "answers"):
+            wanted = f"labtap.{command} "
+            self.assertTrue(
+                any(wanted in block.script for block in lesson.blocks),
+                f"no run block holds {wanted}",
+            )
 
     def test_wrong_or_extra_output_fails(self) -> None:
         script = "printf 'one\\ntwo (3 ms)\\nthree\\n'; echo noise >&2; ls serve.py"

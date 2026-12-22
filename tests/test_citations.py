@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from tests.repo import git
-from tools.citations import Report, check, main
+from tools.citations import ROOT, Report, check, main, repository_roots
 
 SOURCE = """first line
 agents MUST return an error
@@ -41,6 +41,13 @@ class CitationsTest(unittest.TestCase):
         self.assertEqual(len(report.problems), 1, report.problems)
         for word in words:
             self.assertIn(word, report.problems[0])
+
+    def test_repository_passes(self) -> None:
+        report = check(ROOT, repository_roots(ROOT))
+        self.assertEqual(report.problems, [])
+        self.assertTrue(
+            any(line.startswith("docs/walkthrough/") for line in report.found)
+        )
 
     def test_bad_citations_fail(self) -> None:
         good = [f'`{root}:source.md` "agents MUST return"' for root in self.roots]
