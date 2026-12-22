@@ -42,8 +42,11 @@ for path in vendor/spec vendor/tck; do
   # Without its own .git, git would answer for the lab's repository instead.
   [ -e "$path/.git" ] || die "$path is missing; run: git submodule update --init"
   head="$(git -C "$path" rev-parse HEAD)" || die "cannot read the commit of $path"
-  [ "$head" = "$pin" ] ||
-    die "$path is at ${head:0:12}, pinned at ${pin:0:12}; run: git submodule update --init"
+  [ "$head" = "$pin" ] && continue
+  fix="git submodule update --init"
+  # That command follows the index, so a staged move has to be unstaged first.
+  [ "$(git rev-parse --verify --quiet ":$path")" = "$pin" ] || fix="git restore --staged $path && $fix"
+  die "$path is at ${head:0:12}, pinned at ${pin:0:12}; run: $fix"
 done
 
 uv sync --locked || die "uv sync --locked failed for the lab"

@@ -87,6 +87,27 @@ class PinTest(unittest.TestCase):
                 self.assert_stopped(self.bootstrap(), path, pin[:12])
                 git(self.lab / path, "checkout", "--quiet", pin)
 
+    def test_staged_pin_hint_unstages_first(self) -> None:
+        # `git submodule update` follows the index, so alone it leaves a staged move in place.
+        for path in SUBMODULES:
+            with self.subTest(path):
+                pin = git(self.lab / path, "rev-parse", "HEAD")
+                git(
+                    self.lab / path,
+                    "commit",
+                    "--quiet",
+                    "--allow-empty",
+                    "-m",
+                    "off the pin",
+                )
+                git(self.lab, "add", path)
+                self.assert_stopped(
+                    self.bootstrap(),
+                    f"git restore --staged {path} && git submodule update --init",
+                )
+                git(self.lab, "restore", "--staged", path)
+                git(self.lab / path, "checkout", "--quiet", pin)
+
     def test_missing_submodule_stops(self) -> None:
         for path in SUBMODULES:
             with self.subTest(path):
