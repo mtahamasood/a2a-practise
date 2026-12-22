@@ -7,14 +7,21 @@ A timeline, with `--full` the bytes of each frame, with `--notes` the note of ea
 import argparse
 import json
 import re
+import signal
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from labtap.frames import Frame, NotATrace, Trace, frames, read_trace
 from labtap.printable import printable
 
 INDENT = " " * 6
-FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
+# A fence, also behind quote and list marks; backticks with more after them are a code span.
+FENCE = re.compile(
+    r"(?P<marks>(?: {0,3}(?:>|(?:[-*+]|\d{1,9}[.)])[ \t]))*[ \t]*)"
+    r"(?P<fence>`{3,}(?=[^`]*$)|~{3,})(?P<info>.*)"
+)
 
 
 def read_frames(program: str, path: str) -> tuple[Trace, list[Frame]]:
@@ -42,16 +49,40 @@ def timeline(found: list[Frame]) -> list[str]:
     ]
 
 
+def _as_sent(number: Callable[[str], float]) -> Callable[[str], float]:
+    """Refuses a number that would be printed in another way than it was sent."""
+
+    def read(text: str) -> float:
+        value = number(text)
+        if repr(value) != text:
+            raise ValueError(text)
+        return value
+
+    return read
+
+
+def _once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise ValueError("a repeated key")
+    return value
+
+
 def _body(frame: Frame) -> list[str]:
-    """The body as indented JSON, or else line by line as it is."""
+    """The body as indented JSON if that shows all of it as sent, or else as it is."""
     if not frame.body:
         return []
-    value = frame.json()
-    if value is not None:
+    if frame.json() is not None:
         try:
+            value = json.loads(
+                frame.body,
+                object_pairs_hook=_once,
+                parse_float=_as_sent(float),
+                parse_int=_as_sent(int),
+            )
             return json.dumps(value, indent=2).split("\n")  # ASCII only
-        except RecursionError:
-            pass  # nested too deeply to indent
+        except (ValueError, RecursionError):
+            pass  # indenting would change it, or it is nested too deeply
     lines = frame.body.decode("latin-1").removesuffix("\n").split("\n")
     return [printable(line.removesuffix("\r")) for line in lines]
 
@@ -71,14 +102,16 @@ def read_notes(text: str) -> tuple[dict[str, list[str]], list[str]]:
     notes: dict[str, list[str]] = {}
     twice: list[str] = []
     note: list[str] | None = None  # what comes before the first heading is no note
-    fence = ""
+    fence: re.Match[str] | None = None  # the line that opened the fence we are in
     for line in text.split("\n"):
         mark = FENCE.match(line)
+        if fence and fence["marks"].strip() and line.startswith("## "):
+            fence = None  # the quote or list item has ended, and its fence with it
         if fence:
-            if mark and mark[1].startswith(fence) and not mark[2].strip():
-                fence = ""
+            if mark and _closes(mark, fence):
+                fence = None
         elif mark:
-            fence = mark[1]
+            fence = mark
         elif line.startswith("## "):
             label = line[3:].strip()
             if label in notes:
@@ -90,6 +123,16 @@ def read_notes(text: str) -> tuple[dict[str, list[str]], list[str]]:
         if note is not None:
             note.append(line.rstrip())
     return {label: _trimmed(note) for label, note in notes.items()}, twice
+
+
+def _closes(mark: re.Match[str], opened: re.Match[str]) -> bool:
+    quote = ">" if ">" in opened["marks"] else ""
+    return (
+        mark["fence"].startswith(opened["fence"])
+        and not mark["info"].strip()
+        and not mark["marks"].strip(" \t" + quote)
+        and mark.start("fence") < opened.start("fence") + 4
+    )
 
 
 def _trimmed(lines: list[str]) -> list[str]:
@@ -171,4 +214,5 @@ def main(argv: list[str] | None = None) -> None:
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # `| head` ends it without a word
     main()

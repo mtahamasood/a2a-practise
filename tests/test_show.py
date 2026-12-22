@@ -115,6 +115,29 @@ class ShowTest(unittest.TestCase):
         self.assertEqual(
             [line.strip() for line in out.splitlines()][-2:], ["one", "two"]
         )
+        # A body that indenting would change is printed as it was sent.
+        for body in (
+            b'{"result": {"a": 1}, "result": {"b": 2}}',
+            b"[1e999, 1.0e2, 1.10, -0]",
+        ):
+            with self.subTest(body):
+                out = self.shown(Made().client(get()).agent(reply(body)), "--full")
+                self.assertEqual(out.splitlines()[-1].strip(), body.decode())
+
+    def test_closed_pipe_ends_quietly(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "trace.jsonl"
+            path.write_text(Made().client(get()).agent(card(*[TAP] * 5000)).text())
+            with subprocess.Popen(
+                [sys.executable, "-m", "labtap.show", str(path), "--full"],
+                cwd=ROOT,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            ) as done:
+                assert done.stdout and done.stderr
+                done.stdout.readline()
+                done.stdout.close()
+                self.assertEqual(done.stderr.read(), b"")
 
     def test_mermaid_arrows_match_the_frames(self) -> None:
         made = called()
@@ -204,6 +227,31 @@ class NotesTest(unittest.TestCase):
             out.splitlines()[-1],
             "frames: 6; without a note: 0; notes not used: none",
         )
+
+    def test_fences_do_not_hide_the_next_heading(self) -> None:
+        first, *rest = LABELS
+        for note in (
+            "- ```sh\n  x\n  ```",
+            "1. ```sh\n   x\n   ```",
+            "> ```sh\n> x\n> ```",
+            "- ```sh\n  never closed",
+            "```a``` in a line",
+            "```\n      ```\n```",
+        ):
+            with self.subTest(note):
+                notes = f"## {first}\n\n{note}\n\n" + notes_for(*rest)
+                code, out, _ = show(called().text(), notes=notes)
+                self.assertEqual(code, 0, out)
+        # A shorter, a labelled or a listed fence line closes nothing.
+        for note in (
+            "````\n```\n## x\n````",
+            "```\n```py\n## x\n```",
+            "```\n- ```\n## x\n```",
+        ):
+            with self.subTest(note):
+                notes = notes_for(*LABELS) + note
+                code, out, _ = show(called().text(), notes=notes)
+                self.assertTrue(out.endswith("notes not used: none\n"), out)
 
     def test_frame_without_a_note_exits_one(self) -> None:
         made = called().client(rpc("SendMessage", VERSION), 2).agent(reply(ERROR), 2)

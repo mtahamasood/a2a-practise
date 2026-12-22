@@ -16,6 +16,7 @@ from tests.traces import (
     event,
     get,
     message,
+    post,
     reply,
     rpc,
     stream_head,
@@ -84,6 +85,9 @@ class CheckTest(unittest.TestCase):
             "text": fetched().client(rpc()).agent(reply(b"oops", "500 Error")),
             "other JSON": fetched().client(rpc()).agent(reply({"id": 1})),
             "not JSON-RPC": fetched().client(get("/x")).agent(reply(task())),
+            "no jsonrpc member": fetched()
+            .client(post(b'{"method": "SendMessage"}'))
+            .agent(reply(task())),
             "empty stream": fetched()
             .client(rpc("SendStreamingMessage"))
             .agent(stream_head() + LAST_CHUNK),
@@ -93,10 +97,27 @@ class CheckTest(unittest.TestCase):
                 self.fails(made, "no JSON-RPC request got a result or an error")
 
     def test_card_naming_another_url_fails(self) -> None:
-        for url in (OTHER, "http://127.0.0.1:9998/a2a", "https://127.0.0.1:9998"):
+        for url in (OTHER, f"{TAP}/a2a", f"{TAP}?x=1", "https://127.0.0.1:9998"):
             with self.subTest(url):
                 made = fetched(url).client(rpc()).agent(reply(task()))
                 self.fails(made, f"sends clients to {url}, and this tap is {TAP}")
+        second = Made().client(get()).agent(card(TAP, OTHER))
+        second.client(rpc()).agent(reply(task()))
+        self.fails(second, f"sends clients to {OTHER}, and this tap is {TAP}")
+        extended = fetched().client(rpc("GetExtendedAgentCard"))
+        extended.agent(reply({"result": {"supportedInterfaces": [{"url": OTHER}]}}))
+        self.fails(extended, f"sends clients to {OTHER}, and this tap is {TAP}")
+        for made, request in (
+            (Made(), get()),
+            (fetched(), rpc("GetExtendedAgentCard")),
+        ):
+            headers = ["Content-Encoding: gzip", "Content-Length: 2"]
+            made.client(request, 1)
+            made.agent(message("HTTP/1.1 200 OK", headers, b"xx"), 1)
+            made.client(rpc(), 2).agent(reply(task()), 2)
+            self.fails(
+                made, "card on connection", "could not be read", "Content-Encoding"
+            )
         for url in (f"{TAP}/", "http://localhost:9998", "http://localhost:9998/"):
             with self.subTest(url):
                 self.passes(fetched(url).client(rpc()).agent(reply(task())))

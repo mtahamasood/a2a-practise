@@ -1,7 +1,7 @@
 """`python -m labtap.check <trace>`: did the recording get past the card? (phase 1 D7, C11).
 
 It passes if a JSON-RPC request got a `result` or an `error`, no recorded card names a URL other
-than the tap's, and every byte could be read.
+than the tap's, and every byte and every card could be read.
 """
 
 import sys
@@ -27,11 +27,16 @@ def _address(url: str) -> tuple[str, str, str, str]:
     )
 
 
+CARDS = ("card reply ", "GetExtendedAgentCard reply ")
+
+
 def card_urls(found: list[Frame]) -> list[str]:
-    """The `url` of every interface of every recorded card."""
+    """The `url` of every interface of every recorded card, the extended one too."""
     urls = []
     for frame in found:
-        card = frame.json() if frame.label.startswith("card reply ") else None
+        card = frame.json() if frame.label.startswith(CARDS) else None
+        if frame.label.startswith("GetExtendedAgentCard ") and isinstance(card, dict):
+            card = card.get("result")
         interfaces = card.get("supportedInterfaces") if isinstance(card, dict) else None
         for interface in interfaces if isinstance(interfaces, list) else []:
             if isinstance(interface, dict) and isinstance(interface.get("url"), str):
@@ -67,6 +72,14 @@ def problem(listen: str, found: list[Frame]) -> str | None:
             return (
                 f"an unparsed frame on connection {frame.conn}: "
                 f"{printable(frame.detail)}"
+            )
+    for frame in found:
+        encoding = (frame.header("content-encoding") or "identity").lower()
+        card = frame.label.startswith(CARDS) and frame.status == 200
+        if card and encoding != "identity":
+            return (
+                f"a card on connection {frame.conn} could not be read: "
+                "it has a Content-Encoding"
             )
     urls = card_urls(found)
     other = [url for url in urls if _address(url) != _address(listen)]
