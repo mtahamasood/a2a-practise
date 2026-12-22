@@ -1,0 +1,67 @@
+# Phase 2 — The task lifecycle: validation
+
+The review profile is in `tech-stack.md`. C rows name their checks in the form G7 reads; the checks
+that do not exist yet are pending (R26). A *claim* row is seen failing once, by the mutation in its
+last column or a better one, recorded in the Result as
+`C<n> — <file>: <mutation> — <check that failed> — <commit>`.
+
+## Claim code
+
+`labagent/executor.py`, `labtap/schema.py`, `labtap/value.py`, and the changes to
+`labtap/frames.py`, `labtap/show.py` and `labtap/answers.py`.
+
+Tests wait for events, never for a time. A test that needs a task to be `WORKING` uses `lab-work`.
+A test that must show that a call has *not* returned does it in its own process, by what was called.
+
+## C. Correctness
+
+| Row | Claim | Checks | Claim? and mutation |
+| --- | --- | --- | --- |
+| C1 | `lab-message` gives a Message with a `contextId` and no `taskId`, and leaves no task; `lab-ask` waits with a question; `lab-reject` rejects a new task and one that waits; `lab-work` is `WORKING` at once and `CANCELED` after a cancel; an unknown `lab-` prefix fails the task | `tests/test_executor.py::LabExecutorTest::test_message_has_a_context_and_no_task`, `tests/test_executor.py::LabExecutorTest::test_ask_waits_with_a_question`, `tests/test_executor.py::LabExecutorTest::test_reject_ends_a_new_and_a_waiting_task`, `tests/test_executor.py::LabExecutorTest::test_work_lasts_until_canceled`, `tests/test_executor.py::LabExecutorTest::test_unknown_lab_prefix_fails_the_task` | yes: leave the `taskId` on the Message; start `lab-work` as `SUBMITTED` |
+| C2 | Every other `messageId`, and every cancel, reaches the TCK's executor, also on a task that a `lab-` message began; an agent with a `lab-work` task open exits 0 on SIGINT and SIGTERM | `tests/test_executor.py::LabExecutorTest::test_other_messages_reach_the_tck_executor`, `tests/test_labagent.py::LifecycleTest::test_signals_exit_zero_with_a_working_task` | yes: send a follow-up to the executor that began the task |
+| C3 | A bare Task is labelled with its state and a list with its count; all of phase 1's labels stay the same | `tests/test_frames.py::FramesTest::test_bare_task_and_list_labels`, `tests/test_tap_e2e.py::RecordingTest::test_labels_of_the_lesson_calls_and_a_stream` | yes: leave out the rule for `status.state` |
+| C4 | `#<n>` picks the n-th frame with a label, in notes and in answers; it wins over the plain heading; a number with no frame is named as unused, or fails the answer | `tests/test_show.py::NotesTest::test_numbered_note_goes_to_that_frame`, `tests/test_show.py::NotesTest::test_numbered_note_without_a_frame_is_unused`, `tests/test_answers.py::AnswersTest::test_numbered_label_reads_that_frame`, `tests/test_answers.py::AnswersTest::test_number_past_the_last_frame_exits_one` | yes: always take the first frame |
+| C5 | `labtap.value` prints a string bare and other values as JSON; a missing label or pointer prints nothing on stdout and exits 1; no trace exits 2 | `tests/test_value.py::ValueTest::test_string_is_printed_bare`, `tests/test_value.py::ValueTest::test_missing_value_exits_one_and_prints_nothing`, `tests/test_value.py::ValueTest::test_not_a_trace_exits_two` | yes: exit 0 on a missing value |
+| C6 | Each rule inside a message is enforced: a missing required field, an empty required list, an unknown key, a snake_case key, `null`, an enum given as a number or unspecified, a `oneof` with no field or two, a timestamp with an offset, a wrong type; `ListTasks` may return no task, and `metadata` and `data` hold any JSON | `tests/test_schema.py::MessageTest::test_each_fault_is_named_with_its_pointer`, `tests/test_schema.py::MessageTest::test_no_matching_tasks_is_allowed`, `tests/test_schema.py::MessageTest::test_free_json_is_allowed` | yes: use Google's parser alone; accept every empty list |
+| C7 | The envelope is checked: `jsonrpc`, the request's `id`, a known method, exactly one of `result` and `error`, the error's fields; a frame that cannot be checked is a fault, and frames with nothing to check pass; no trace exits 2 | `tests/test_schema.py::EnvelopeTest::test_each_envelope_fault_is_named`, `tests/test_schema.py::EnvelopeTest::test_unchecked_frames_are_faults`, `tests/test_schema.py::EnvelopeTest::test_frames_with_nothing_to_check_pass`, `tests/test_schema.py::EnvelopeTest::test_not_a_trace_exits_two` | yes: skip a frame that is cut; accept another `id` |
+| C8 | The schema comes from the file in `vendor/spec`, not from the SDK; every frame of a recording of the real agent passes, over all behaviours that D5 names; compiling writes nothing in `vendor/` | `tests/test_schema.py::SourceTest::test_changed_proto_changes_the_verdict`, `tests/test_schema.py::SourceTest::test_compiling_leaves_vendor_clean`, `tests/test_schema_e2e.py::RecordedFramesTest::test_every_behaviour_passes_the_schema` | yes: read the SDK's descriptor |
+| C9 | Lesson 02, its walkthrough and its answers exist; its `run` blocks send the ten steps and hold `labtap.show --notes`, `--mermaid`, `labtap.check`, `labtap.schema` and `labtap.answers`; every frame has a note | `tests/test_lessons.py::LessonsTest::test_lesson_02_shows_notes_check_schema_and_answers`, `docs/lessons/02-task-lifecycle.md`, `docs/lessons/02-task-lifecycle.answers.json`, `docs/walkthrough/02-task-lifecycle.md` | yes: remove the `labtap.schema` block on the lesson's trace |
+
+The TCK's MUST level (G5) and the running of the lesson (G9) are gates and have no row.
+
+## M. Measurements (recorded in the Result, not gates)
+
+- **M1** Cost: the phase's lines and usage from the cost log (R12), against `requirements.md`.
+- **M2** Wall time of the whole gate, and of G9 alone.
+
+## J. Judgement
+
+- **J1** Learner walk: a fresh agent that has done nothing in this repo starts at the README in a
+  clean clone and follows lesson 02. Its brief gives away no answer. Its stalls and wrong answers
+  are committed as `audits/learner-walk-phase-02.md`.
+- **J2** Owner check, about 15 minutes, on things that the lesson does not run. Each is predicted in
+  writing first and then run. The evaluator gets the right answers by running them too.
+  1. Predict: a task waits for input and the client cancels it. What comes back?
+  2. Predict: an answer is sent with a `taskId` that the agent never gave out. What comes back, and
+     how many tasks are there afterwards?
+  3. Debug: a client answered the agent's question. The first task still waits, and `ListTasks`
+     shows a second task in the same context. What did the client leave out?
+
+  J2 was waived in phases 0 and 1. **If it is waived again, the owner is asked once to change the rule
+  (R36)**: the three questions go to one fresh agent that has read only the lessons. A wrong answer is
+  a fault of the lesson and is fixed. The Result says "lesson tested, the owner's understanding not
+  checked". This is weaker than an owner check, and says so.
+- **J3** Both diagrams are looked at once on GitHub, and draw.
+
+## E. Not-done conditions
+
+Not done if: the TCK, its executor or the SDK was edited; the G5 allowlist grew; a test or a lesson
+block sleeps or races for a state; a schema rule was loosened to let a frame pass, other than D5's
+exception; a frame of the lesson has no note; the lesson calls `INPUT_REQUIRED` an end, a rejection
+an error, or `-32004` or `-32002` a defect; lesson 01's output changed; run output is tracked; a check
+is still pending in G7; the Result cites no passed CI run of `main`; or the cited run's commit does
+not say `- Status: closed`.
+
+## Result
+
+- Status: open
