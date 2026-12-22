@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 0 D4. Runs G1-G7 in order and stops at the first gate that fails, naming it.
+# Phase 0 D4, phase 1 D11 and D12. Runs G1-G9 in order and stops at the first gate that fails, naming it.
 set -euo pipefail
 
 usage() {
@@ -24,10 +24,11 @@ for file in tests/test_*.py; do
   [[ " ${e2e[*]} " == *" $module "* ]] || unit+=("$module")
 done
 
-gates=(G1 G2 G3 G4 G5 G6 G7)
+gates=(G1 G2 G3 G4 G5 G6 G7 G8 G9)
 declare -A title=(
   [G1]="lint" [G2]="types" [G3]="unit tests" [G4]="end-to-end tests"
   [G5]="TCK conformance" [G6]="no run output tracked" [G7]="named checks exist"
+  [G8]="citations resolve" [G9]="lesson blocks run as written"
 )
 
 # What G7 printed. Its last line counts the checks an open phase still owes, if any.
@@ -48,6 +49,8 @@ run() {
       }
       [ -z "$claims" ] || echo "$claims"
       ;;
+    G8) "$python" -m tools.citations ;;
+    G9) "$python" -m tools.lessons ;;
   esac
 }
 

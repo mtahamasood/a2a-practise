@@ -27,8 +27,11 @@ rule first needs it, together with a test that shows it failing.
   secret-shaped string in tracked files; also a pre-push hook.
 - **G7** named checks exist: every check a validation row names exists in the tree. While the
   highest-numbered phase is open, its missing checks are listed as pending (R26).
-- Later: citations resolve (phase 1), runnable lesson blocks print what the lesson says (phase 1),
-  frame schema check (phase 2).
+- **G8** citations resolve: every citation in `README.md`, `docs/` and the answers files names a
+  file that holds its fragment exactly once (R28).
+- **G9** lesson blocks run as written: every `run` block of every lesson prints what the lesson says
+  (R28). It uses ports 9996-9998 and replaces `runs/lesson-01.jsonl`.
+- Later: frame schema check (phase 2).
 
 ## Review profile (R8)
 
@@ -53,8 +56,9 @@ walk covers the new lesson only. Everything else on the close list still happens
   the protocol fixes one, and never assume an order the protocol does not fix (across channels).
 - **One heavy run at a time.** Gate, TCK and e2e runs take one shared lock once agents work in
   parallel (4 CPUs, 7 GB).
-- **Citations** take the form `root:path "fragment"`, with an optional `:line` as a hint only; a
-  re-anchor tool finds the fragment again after a re-pin.
+- **Citations** take the form `root:path "fragment"`. The fragment is unique: it occurs exactly
+  once in that file. There is no line number and no re-anchor tool; after a re-pin, G8 names the
+  citations that no longer resolve (R28).
 - **Tests check structure, not prose**: expect blocks, anchors, and answer keys kept in data files;
   no test searches a lesson for a phrase.
 - **Loopback only**: every listener binds 127.0.0.1.

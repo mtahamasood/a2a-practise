@@ -14,15 +14,16 @@ parameters, and gets back a result or an error. The
 ## Status
 
 Phase 0 (setup) is closed: the pins, the reference agent, the conformance run
-and the gates are in place. **There are no lessons yet.**
+and the gates are in place.
 
-Next is phase 1. It adds a recorder that sits between a client and the agent, and a viewer for
-what was recorded. Lesson 01 then fetches the agent card and sends one message with `curl`. The
-plan is in [`specs/roadmap.md`](specs/roadmap.md).
+Phase 1 is still open. Its [lesson 01](docs/lessons/01-first-message.md) is here, with a
+recorder that sits between a client and the agent, and a viewer for what was recorded. After
+phase 1 closes comes phase 2, the life of a task: working, waiting for input, completed,
+rejected and cancelled. The plan is in [`specs/roadmap.md`](specs/roadmap.md).
 
 ## Setup
 
-You need Linux (WSL2 works), `git`, `bash`, [uv](https://docs.astral.sh/uv/) (CI uses 0.13.7)
+You need Linux (WSL2 works), `git`, `bash`, `curl`, [uv](https://docs.astral.sh/uv/) (CI uses 0.13.7)
 and a system `python3`, 3.10 or later. The pre-push hook runs with that `python3`. For the lab
 itself, uv fetches Python 3.12 if the machine has none.
 
@@ -36,6 +37,13 @@ scripts/bootstrap.sh
 conformance kit, called the TCK), builds `.venv` and `.tck-venv`, and installs a git pre-push
 hook. It is the only step that uses the network. If it reports a missing submodule, run
 `git submodule update --init`.
+
+## Take the first lesson
+
+After setup, start with [lesson 01](docs/lessons/01-first-message.md). You fetch an agent card and
+send a message with `curl`, then read what was sent and received. The lesson uses the tap
+(`labtap`), which records what passes between client and agent. The lesson starts the tap and the
+agent for you.
 
 ## Start the reference agent
 
@@ -60,6 +68,12 @@ it prints. `--public-url` sets the URL the card advertises.
 
 ## Run the gates
 
+The gates are the checks of this repo. Before you run them:
+
+- Ports 9996, 9997 and 9998 must be free.
+- If a tap from the lesson is still running, stop it with Ctrl-C.
+- Copy `runs/lesson-01.jsonl` elsewhere if you want to keep it. The gate replaces it.
+
 ```sh
 scripts/gate.sh
 ```
@@ -69,6 +83,12 @@ While a phase is being built, that line also counts the checks its spec names th
 yet: `gate: all passed; <n> checks pending in <phase>`.
 `scripts/gate.sh --list` shows them without running. Run output goes under `runs/`, which git
 ignores.
+
+Two of the gates check the lessons:
+
+- Every citation (a file and a short quote from it) must still be found in that file, exactly
+  once.
+- The commands in each lesson are run, and they must print what the lesson says they print.
 
 From the TCK it runs the MUST tests over JSON-RPC. MUST marks a requirement of the spec that
 every agent has to meet. The pass rule is:
