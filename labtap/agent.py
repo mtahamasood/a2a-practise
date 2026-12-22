@@ -42,7 +42,11 @@ class Agent:
     async def spawn(cls, public_url: str, trace_path: Path) -> "Agent":
         """Starts it; its stderr goes to `<trace>.agent.log`."""
         log = trace_path.with_name(f"{trace_path.name}.agent.log")
-        descriptor = create(log)
+        try:
+            descriptor = create(log)
+        except OSError as error:
+            reason = error.strerror or error
+            raise AgentError(f"cannot open the agent's log {log}: {reason}") from error
         try:
             process = await asyncio.create_subprocess_exec(
                 sys.executable,

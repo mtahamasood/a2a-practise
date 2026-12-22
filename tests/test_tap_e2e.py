@@ -218,6 +218,14 @@ class AgentModeTest(Bed):
         self.assert_one_line(running)
         self.assert_no_agent(running)
 
+    @unittest.skipIf(os.access("/dev", os.W_OK), "a log could be made in /dev")
+    def test_unwritable_agent_log_is_named(self) -> None:
+        running = self.start(Path("/dev/null"))
+        self.assertEqual(running.result(), (1, ""))
+        self.assert_one_line(running)
+        self.assertIn("log /dev/null.agent.log: ", running.errors())
+        self.assert_no_agent(running)
+
     def test_busy_listen_port_leaves_no_agent(self) -> None:
         with socket.socket() as other:
             other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

@@ -5,11 +5,14 @@ order claims are tested in this process, by what is called.
 """
 
 import asyncio
+import contextlib
+import errno
 import io
 import json
 import os
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -17,9 +20,10 @@ import threading
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from labtap.__main__ import bind, tap
-from labtap.relay import copy
+from labtap.relay import Relay, State, copy
 from labtap.trace import Trace
 from tests.launcher import LIMIT_S, Launcher
 
@@ -97,6 +101,12 @@ def read_to_end(sock: socket.socket) -> bytes:
     while chunk := sock.recv(65536):
         data += chunk
     return data
+
+
+def reset(sock: socket.socket) -> None:
+    """Closes with a reset in place of an end."""
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    sock.close()
 
 
 class Bed(unittest.TestCase):
@@ -182,8 +192,10 @@ class FakeReader:
     def __init__(self, segments: list[bytes]) -> None:
         self.segments = segments
 
-    async def read(self, size: int) -> bytes:
+    async def recv(self) -> bytes:
         return self.segments.pop(0) if self.segments else b""
+
+    def shutdown(self) -> None: ...
 
 
 class FakeWriter:
@@ -191,16 +203,14 @@ class FakeWriter:
         self.calls = calls
         self.broken = broken
 
-    def write(self, data: bytes) -> None:
+    async def send(self, data: bytes) -> None:
         self.calls.append("write")
-
-    async def drain(self) -> None:
         if self.broken:
             raise ConnectionResetError("gone")
 
-    def write_eof(self) -> None: ...
+    def send_eof(self) -> None: ...
 
-    def close(self) -> None: ...
+    def shutdown(self) -> None: ...
 
 
 class FakeTrace:
@@ -218,15 +228,8 @@ async def run_copy(
 ) -> FakeTrace:
     """`copy` from the agent's side to a client's writer that may fail."""
     trace = FakeTrace(calls)
-    await copy(
-        FakeReader(segments),
-        FakeWriter(calls, broken),
-        FakeWriter([]),
-        trace,
-        0,
-        "agent",
-        asyncio.Event(),
-    )
+    reader, writer = FakeReader(segments), FakeWriter(calls, broken)
+    await copy(reader, writer, trace, 0, "agent", State())
     return trace
 
 
@@ -270,6 +273,44 @@ class LeaveTest(Bed):
         self.assertEqual((lost["kind"], lost["from"]), ("lost", "client"))
         self.assertIn("gone", str(lost["error"]))
 
+    def test_reply_sent_before_leaving_survives(self) -> None:
+        """An agent that refuses an upload early: its reply still reaches the client."""
+        running = self.start()
+
+        def upload(client: socket.socket) -> None:
+            with contextlib.suppress(OSError):  # the tap may refuse the rest
+                client.sendall(b"x" * 20_000_000)
+
+        for attempt in range(1, 4):  # the failure this guards against is a race
+            client, server = self.pair(running)
+            sending = threading.Thread(target=upload, args=(client,), daemon=True)
+            sending.start()
+            self.assertEqual(len(read(server, 1000)), 1000)
+            server.sendall(REPLY)
+            server.close()  # with the upload unread, so this resets the connection
+            self.assertEqual(read_to_end(client), REPLY)
+            sending.join(LIMIT_S)
+            self.assertFalse(sending.is_alive())
+            self.assertEqual(said(self.trace, "agent"), REPLY * attempt)
+            self.assertEqual(leavers(self.trace), [("lost", "agent")] * attempt)
+
+    def test_reset_is_recorded_as_lost_and_ends_both(self) -> None:
+        running = self.start()
+        for conn, leaver in enumerate(("client", "agent")):
+            with self.subTest(leaver):
+                client, server = self.pair(running)
+                server.sendall(REPLY)
+                self.assertEqual(read(client, len(REPLY)), REPLY)
+                left, other = (client, server)
+                if leaver == "agent":
+                    left, other = server, client
+                reset(left)
+                self.assertEqual(other.recv(1), b"")
+                lost = [r for r in records(self.trace) if r.get("conn") == conn][-1]
+                self.assertEqual((lost["kind"], lost["from"]), ("lost", leaver))
+                self.assertIn("ConnectionResetError", lost["error"])
+        self.assertEqual(leavers(self.trace), [("lost", "client"), ("lost", "agent")])
+
     def test_unreachable_agent_sends_no_bytes(self) -> None:
         with socket.socket() as held:  # bound and not listening: refused
             held.bind(("127.0.0.1", 0))
@@ -307,6 +348,54 @@ class LifecycleTest(Bed):
                 self.assertEqual((done.returncode, done.stdout), (2, ""))
                 self.assertIn("--to", done.stderr)
         self.assertFalse(self.trace.exists())
+
+    def test_own_port_as_upstream_refused(self) -> None:
+        with bind(0) as free:
+            port = free.getsockname()[1]
+        done = subprocess.run(
+            command(self.trace, f"http://127.0.0.1:{port}", port),
+            cwd=ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=LIMIT_S,
+        )
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertEqual(len(done.stderr.splitlines()), 1, done.stderr)
+        self.assertTrue(done.stderr.startswith("labtap: "), done.stderr)
+        self.assertFalse(self.trace.exists())
+
+    def test_failed_accept_is_said_and_retried(self) -> None:
+        class Full(socket.socket):
+            """A listener whose first accept finds too many open files."""
+
+            failures = 1
+
+            def accept(self) -> tuple[socket.socket, Any]:
+                if self.failures:
+                    self.failures -= 1
+                    raise OSError(errno.EMFILE, os.strerror(errno.EMFILE))
+                return super().accept()
+
+        async def run(listener: socket.socket) -> None:
+            relay = Relay(listener, ("127.0.0.1", self.agent_port), FakeTrace([]))
+            await relay.start()
+            try:
+                address = listener.getsockname()
+                with socket.create_connection(address, LIMIT_S) as client:
+                    client.sendall(b"hello")
+                    server = await asyncio.to_thread(self.accept)
+                    self.assertEqual(await asyncio.to_thread(read, server, 5), b"hello")
+            finally:
+                await relay.close()
+
+        errors = io.StringIO()
+        with Full() as listener, contextlib.redirect_stderr(errors):
+            listener.bind(("127.0.0.1", 0))
+            asyncio.run(run(listener))
+        lines = errors.getvalue().splitlines()
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("labtap: "), lines)
 
     def test_ready_line_after_accept(self) -> None:
         running = self.start()
@@ -369,6 +458,16 @@ class RecordTest(Bed):
         errors = running.errors().splitlines()
         self.assertEqual(len(errors), 1, errors)
         self.assertTrue(errors[0].startswith("labtap: "), errors)
+
+    def test_short_write_keeps_every_byte(self) -> None:
+        write = os.write
+        trace = Trace(self.trace)
+        with mock.patch("os.write", lambda fd, data: write(fd, data[:7])):
+            trace.record("data", conn=0, bytes="x" * 100)
+            trace.stop()
+        trace.close()
+        first, last = records(self.trace)
+        self.assertEqual((first["bytes"], last["kind"]), ("x" * 100, "stop"))
 
     def test_trace_mode_is_0600(self) -> None:
         old = self.directory / "old.jsonl"

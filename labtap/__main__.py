@@ -65,11 +65,18 @@ async def tap(
     except OSError as error:
         return refuse(f"cannot bind {HOST}:{port}", error)
     with listener:
-        url = f"http://{HOST}:{listener.getsockname()[1]}"
+        bound = listener.getsockname()[1]
+        if to == bound:  # every connection would open another, without end
+            print(f"labtap: --to names the tap's own port, {bound}", file=sys.stderr)
+            return 1
+        url = f"http://{HOST}:{bound}"
         if to is not None:
             return await record(listener, url, trace_path, to, out, stop)
         try:
             agent = await Agent.spawn(url, trace_path)
+        except AgentError as error:
+            print(f"labtap: {error}", file=sys.stderr)
+            return 1
         except OSError as error:
             return refuse(f"cannot start the agent for {trace_path}", error)
         try:
