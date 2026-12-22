@@ -50,7 +50,7 @@ cites no passed CI run of `main`.
 
 ## Result
 
-- Status: open
+- Status: closed
 
 Seen to fail (each mutation applied by hand, then reverted):
 
@@ -68,6 +68,7 @@ Seen to fail (each mutation applied by hand, then reverted):
 - C8 — `tools/no_run_output.py`: each file read from the working tree — `tests/test_no_run_output.py::NoRunOutputTest::test_staged_content_is_judged` — `728ff2d`
 - C9 — `tools/check_claims.py`: a row ID that is not `C<number>` skipped — `tests/test_check_claims.py::ClaimsTest::test_malformed_row_id_fails` — `b622e61`
 - C9 — `tools/check_claims.py`: the tracked-file check never true — `tests/test_check_claims.py::ClaimsTest::test_untracked_file_fails` — `b622e61`
+- C1 — `scripts/bootstrap.sh`: the hint without `git restore --staged` — `tests/test_bootstrap.py::PinTest::test_staged_pin_hint_unstages_first` — `2a058c0`
 
 CI:
 
@@ -92,7 +93,9 @@ Review round: `audits/review-phase-00.md`, 3 major and 7 minor findings, all fix
 J1: `audits/learner-walk-phase-00.md`. The learner reached the end with no wrong command; six
 findings about clarity, all fixed.
 
-J2: open, the owner's.
+J2: waived by the owner (A8, R29), not passed. Two agents answered in the owner's place; all their
+answers to the three questions match the recorded outcomes. Evaluation and both reports:
+`audits/owner-check-phase-00.md`. The owner's own understanding was not checked.
 
 D8, cost so far (copied from the cost log, R12; completed at close; the re-sizing row is R23):
 
@@ -105,4 +108,8 @@ D8, cost so far (copied from the cost log, R12; completed at close; the re-sizin
 | 2026-12-20 | build step 4 | under 1 | `3666857`, `76adde8` | none | 2% to 3% | 69% |
 | 2026-12-20 | build step 5 and merge | under 1 with step 4 (estimate) | `ed982a9` | none | 3% to 10% | 69% to 70% |
 | 2026-12-20 | build step 6 | under 0.5 (estimate) | `eda5ba1` | none | 11% to 14% | 70% to 71% |
-| 2026-12-22 | step 7: review, fixes, walk, M1, phase 1 draft (owner check still to come) | about 1 | `f0f74b9` and later | 1 builder, 1 walker, 1 spec writer | 11% to 18% | 16% to 17% |
+| 2026-12-22 | step 7: review, fixes, walk, M1, phase 1 draft, spec review | about 1 | `f0f74b9` and later | 1 builder, 1 walker, 1 spec writer, 1 spec reviewer | 11% to 31% | 16% to 18% |
+| 2026-12-22 | step 7: owner check by two agents, bootstrap hint, close | under 0.5 (estimate) | `2a058c0` and later | 2 stand-ins for the owner | 32% to 38% | 19% to 19% |
+
+The 5-hour figure for the first 2026-12-22 row was first recorded as 18% (and as 19% in R24, in
+the phase 1 spec) from a snapshot that lagged; the reading at the end of that work was 31%.

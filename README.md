@@ -13,7 +13,7 @@ parameters, and gets back a result or an error. The
 
 ## Status
 
-Phase 0 (setup) is built and not yet closed: the pins, the reference agent, the conformance run
+Phase 0 (setup) is closed: the pins, the reference agent, the conformance run
 and the gates are in place. **There are no lessons yet.**
 
 Next is phase 1. It adds a recorder that sits between a client and the agent, and a viewer for

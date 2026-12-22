@@ -174,3 +174,10 @@ clone on this machine.
   not support that version. It makes a good first Predict question for lesson 01. (Corrected
   2026-12-22; this note first cited only the 0.3 rule, as if the SDK broke it.)
 - The Message reply (R18) needs its own way into lesson 01.
+- From the owner check (`audits/owner-check-phase-00.md`), to settle in phase 1's build:
+  - The failed `tck-message-response` call leaves a `FAILED` task, seen with `ListTasks`, that the
+    error does not name. Lesson 01's note on `-32006` can say so in one sentence.
+  - The check for a trace that holds only the card fetch should treat a trailing slash, or
+    `localhost` for `127.0.0.1`, as the same address.
+  - `scripts/gate.sh` does not check the submodule pins. A gate that reads citations from
+    `vendor/spec` should first fail if it is not at its pin.
