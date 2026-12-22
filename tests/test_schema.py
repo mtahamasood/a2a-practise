@@ -158,10 +158,6 @@ class MessageTest(unittest.TestCase):
                 self.card(securitySchemes=[]),
                 ["2 /securitySchemes"],
             ),
-            "null outside metadata": (
-                self.card(capabilities={"extensions": [{"params": {"a": [None]}}]}),
-                ["2 /capabilities/extensions/0/params/a/0"],
-            ),
             "map value": (
                 self.card(securitySchemes={"k": {"mtlsSecurityScheme": {"x": 1}}}),
                 ["2 /securitySchemes/k/mtlsSecurityScheme/x"],
@@ -186,6 +182,10 @@ class MessageTest(unittest.TestCase):
         parts = [{"data": value, "metadata": free} for value in values]
         self.assertEqual(said(parts=parts, metadata=free), [])
         self.assertEqual(task(metadata=free), [])
+        # The other fields of type `Struct`: `params` of an extension, `header`.
+        extensions = {"extensions": [{"params": free}]}
+        signatures = [{"protected": "p", "signature": "s", "header": free}]
+        self.assertEqual(self.card(capabilities=extensions, signatures=signatures), [])
         # A list that is not required may be empty, and an `optional` field absent.
         self.assertEqual(said(extensions=[]), [])
         self.assertEqual(self.card(securitySchemes={}), [])
@@ -252,8 +252,11 @@ class EnvelopeTest(unittest.TestCase):
 
     def test_unchecked_frames_are_faults(self) -> None:
         sent_ok = post(json.dumps(request()).encode())
+        stream = post(json.dumps(request("SendStreamingMessage")).encode())
+        unended = stream_head() + chunk(b"data: {}") + LAST_CHUNK
         gzip = ["Content-Encoding: gzip", "Content-Length: 2"]
         cases = {
+            "unended event": (Made().client(stream).agent(unended), ["3 /"]),
             "cut": (Made().client(sent_ok[:-5]).end("client"), ["1 /"]),
             "no reply": (Made().client(sent_ok).end("agent"), ["2 /"]),
             "no connection": (Made().add("unreachable", conn=0, error="no"), ["1 /"]),
@@ -275,6 +278,9 @@ class EnvelopeTest(unittest.TestCase):
         for name, (made, expected) in cases.items():
             with self.subTest(name):
                 self.assertEqual(pointers(faults(made)), expected)
+        with self.subTest("no frames"):
+            line = "schema: no frames in the trace\n"
+            self.assertEqual(run(Made().text()), (1, line))
 
     def test_frames_with_nothing_to_check_pass(self) -> None:
         made = Made().client(get()).agent(reply(CARD))

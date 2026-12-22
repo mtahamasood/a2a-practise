@@ -65,15 +65,6 @@ def _at(pointer: str, key: str | int) -> str:
     return f"{pointer}/{str(key).replace('~', '~0').replace('/', '~1')}"
 
 
-def _nulls(value: Any, at: str, faults: list[str]) -> None:
-    if value is None:
-        faults.append(f"{at}: null")
-    elif isinstance(value, dict | list):
-        items = value.items() if isinstance(value, dict) else enumerate(value)
-        for key, inner in items:
-            _nulls(inner, _at(at, key), faults)
-
-
 def _required(field: Any) -> bool:
     behaviors = field.GetOptions().Extensions[field_behavior_pb2.field_behavior]
     return field_behavior_pb2.REQUIRED in behaviors
@@ -90,10 +81,7 @@ def _walk(kind: Any, value: Any, at: str, faults: list[str]) -> None:
             faults.append(f"{at}: not a timestamp that ends in Z")
     elif not isinstance(value, dict):
         faults.append(f"{at}: not an object")
-    elif kind.full_name == "google.protobuf.Struct":
-        if not at.endswith("/metadata"):  # D5 frees only `metadata` and `data`
-            _nulls(value, at, faults)
-    else:
+    elif kind.full_name != "google.protobuf.Struct":  # an object of any JSON
         _message(kind, value, at, faults)
 
 
@@ -186,6 +174,8 @@ class Schema:
 
     def check(self, found: list[Frame]) -> list[str]:
         """One line for each fault, in the order of the frames."""
+        if not found:
+            return ["schema: no frames in the trace"]
         requests = {
             (frame.conn, frame.exchange): frame
             for frame in found
@@ -201,8 +191,10 @@ class Schema:
         """The envelope of one frame, and the message in it (C7)."""
         # Only the label tells an event with no data from one with empty data.
         no_data = frame.kind == "event" and frame.label.endswith(" event no data")
-        if no_data or frame.kind in ("stream start", "stream end"):
+        if no_data or frame.kind == "stream start":
             return []
+        if frame.kind == "stream end":
+            return ["/: an unended event"] if frame.body else []
         if frame.kind not in ("request", "reply", "event"):
             return [f"/: cannot be checked: {frame.kind}"]
         if request is None:
