@@ -65,3 +65,45 @@ not say `- Status: closed`.
 ## Result
 
 - Status: open
+
+Seen to fail (each mutation applied by hand, then reverted):
+
+- C1 — `labagent/executor.py`: the `taskId` left on the Message — `tests/test_executor.py::LabExecutorTest::test_message_has_a_context_and_no_task` — `30f0948`
+- C1 — `labagent/executor.py`: `lab-work` started as `SUBMITTED` — `tests/test_executor.py::LabExecutorTest::test_work_lasts_until_canceled` — `30f0948`
+- C1 — `labagent/executor.py`: a new `WORKING` Task sent over one that waits — `tests/test_executor.py::LabExecutorTest::test_work_lasts_until_canceled` — `30f0948`
+- C1 — `labagent/executor.py`: `lab-work` ends by itself, at once or after 3 s — `tests/test_executor.py::LabExecutorTest::test_work_lasts_until_canceled` — `30f0948`
+- C2 — `labagent/executor.py`: a follow-up sent to the executor that began the task — `tests/test_executor.py::LabExecutorTest::test_other_messages_reach_the_tck_executor` — `30f0948`
+- C3 — `labtap/frames.py`: the rule for `status.state` left out — `tests/test_frames.py::FramesTest::test_bare_task_and_list_labels` — `b7fbd81`
+- C4 — `labtap/show.py`: every numbered note put under the label's first frame — `tests/test_show.py::NotesTest::test_numbered_note_goes_to_that_frame`, `tests/test_show.py::NotesTest::test_plain_note_goes_to_the_first_frame_without_its_own` — `b7fbd81`
+- C5 — `labtap/value.py`: the first frame taken — `tests/test_value.py::ValueTest::test_the_last_frame_with_the_label_is_read` — `30f0948`
+- C5 — `labtap/value.py`: exit 0 on a missing value — `tests/test_value.py::ValueTest::test_missing_value_exits_one_and_prints_nothing` — `30f0948`
+- C6 — `labtap/schema.py`: Google's parser alone — `tests/test_schema.py::MessageTest::test_each_fault_is_named_with_its_pointer` — `b06bc9a`
+- C6 — `labtap/schema.py`: every empty list accepted — `tests/test_schema.py::MessageTest::test_each_fault_is_named_with_its_pointer` — `b06bc9a`
+- C7 — `labtap/schema.py`: a cut frame skipped — `tests/test_schema.py::EnvelopeTest::test_unchecked_frames_are_faults` — `b06bc9a`
+- C7 — `labtap/schema.py`: another `id` accepted — `tests/test_schema.py::EnvelopeTest::test_each_envelope_fault_is_named` — `b06bc9a`
+- C8 — `labtap/schema.py`: the SDK's descriptor read — `tests/test_schema.py::SourceTest::test_changed_proto_changes_the_verdict` — `b06bc9a`
+- C8 — `labtap/schema.py`: the exception for `ListTasksResponse.tasks` dropped — `tests/test_schema_e2e.py::RecordedFramesTest::test_every_behaviour_passes_the_schema` — `b06bc9a`
+- C9 — `docs/lessons/02-task-lifecycle.md`: the lesson trace's `labtap.schema` block removed — `tests/test_lessons.py::LessonsTest::test_lesson_02_shows_notes_check_schema_and_answers` — `b897404`
+- C9 — `docs/lessons/02-task-lifecycle.md`: step 2 removed with its notes and question — `tests/test_lessons.py::LessonsTest::test_lesson_02_shows_every_step` — `b897404`
+- C9 — `docs/walkthrough/02-task-lifecycle.md`: a note removed and the lesson's count set to 1 — `tests/test_lessons.py::LessonsTest::test_lesson_02_shows_notes_check_schema_and_answers` — `b897404`
+
+CI:
+
+- Green on `phase-02-spec` at `41f246d`, after build step 1: run 51200746986.
+- Green on `phase-02-spec` at `970ced0`, the first run with lesson 02: run 51202847867.
+- Green on `phase-02-spec` at `d22cc3f`, after both reviews' fixes: run 51203854554.
+
+M1, size and cost: 2,321 lines added up to `d22cc3f`: 483 of code, 984 of tests and 854 of lesson text
+and README, against an estimate of 3,000 (R32).
+
+| Date | Work | Hours | Commits | Agent runs | 5h usage | 7d usage |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-23 | spec, its review, build steps 1-4, review round and fixes | about 0.9 | 14, `80ce3b4`..`d22cc3f` | 1 spec reviewer, 4 builders (all resumed but one), 2 reviewers | 68% to 92% | 41% to 44% |
+
+M2: the whole gate takes 123 s; G9 alone takes 8 s.
+
+Review round: two parts, by Opus at high effort on work that Sonnet built:
+`audits/review-phase-02-code.md` (3 major, 9 minor) and `audits/review-phase-02-lesson.md` (2 major, 9
+minor). All are fixed; what remains is decision 9 in `audits/decisions-phase-02.md`.
+
+Still open: J1 (learner walk), J2 (owner check), J3 (both diagrams on GitHub), and the close.
