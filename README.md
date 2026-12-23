@@ -18,8 +18,8 @@ the gates. Phase 1 added [lesson 01](docs/lessons/01-first-message.md), a record
 between a client and the agent, and a viewer for what was recorded.
 
 Phase 2, the life of a task, is in progress. Its
-[lesson 02](docs/lessons/02-task-lifecycle.md) takes tasks through their states: working, waiting
-for input, completed, rejected and canceled. The plan is in [`specs/roadmap.md`](specs/roadmap.md).
+[lesson 02](docs/lessons/02-task-lifecycle.md) takes tasks through their states, from the first
+message to the end. The plan is in [`specs/roadmap.md`](specs/roadmap.md).
 
 ## Setup
 
@@ -46,7 +46,7 @@ send a message with `curl`, then read what was sent and received. The lesson use
 starts the tap, and the tap starts the agent.
 
 Then take [lesson 02](docs/lessons/02-task-lifecycle.md). You send messages that leave a task
-waiting, working, refused or completed, and you ask about tasks, list them and cancel one.
+waiting, working or completed, and you ask about tasks, list them and cancel one.
 
 ## Start the reference agent
 

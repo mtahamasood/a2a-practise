@@ -117,6 +117,14 @@ class LessonsTest(unittest.TestCase):
                 any(wanted in block.script for block in lesson.blocks),
                 f"no run block holds {wanted}",
             )
+        # Every frame of the lesson has a note; G9 ties this line to a real run.
+        last = "frames: 20; without a note: 0; notes not used: none"
+        ends = [
+            (block.expect or [""])[-1]
+            for block in lesson.blocks
+            if "show --notes " in block.script
+        ]
+        self.assertEqual(ends, [last])
 
     def test_lesson_02_shows_every_step(self) -> None:
         """The replies in the diagram, which G9 ties to a real run, are D6's ten."""

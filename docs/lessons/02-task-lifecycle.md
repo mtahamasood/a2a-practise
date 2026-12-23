@@ -6,13 +6,12 @@ Take tasks through their states with `curl`, then read the trace. This goes on f
 A *task* is the agent's record of one piece of work, and its *state* says how far the work is.
 A `contextId` is an id that groups the tasks and messages of one conversation.
 An *artifact* is a result that a task produced, such as a text or a file.
-The states and moves of this lesson, without the `TASK_STATE_` that starts each name:
+Some states of a task, without `TASK_STATE_`. Most tasks here are `SUBMITTED` for a moment first:
 
 ```mermaid
 stateDiagram-v2
     [*] --> WORKING
     [*] --> INPUT_REQUIRED
-    [*] --> REJECTED
     [*] --> COMPLETED
     INPUT_REQUIRED --> COMPLETED
     WORKING --> CANCELED
@@ -20,7 +19,6 @@ stateDiagram-v2
     COMPLETED --> [*]
     FAILED --> [*]
     CANCELED --> [*]
-    REJECTED --> [*]
 ```
 
 ## Predict
@@ -38,7 +36,7 @@ You will send these ten requests. Each step uses `SendMessage`, unless it names 
 9. `ListTasks`, which asks for the tasks that have step 3's `contextId`.
 10. One more message to the task of step 3.
 
-A task's *history* is the list of messages in it. `historyLength` says how many of them you want
+A task's *history* holds the messages in it that the agent kept. `historyLength` says how many of them you want
 at most. Write your answers down before you run anything.
 
 - **predict-message**: `SendMessage` returns a Task or a Message. Does step 1's reply hold a task?
@@ -88,9 +86,10 @@ curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9998/ \
 HTTP 200
 ```
 
-The reply holds a `message` and no `task`. A simple request needs no record of work:
+The reply holds a `message` and no `task`. The agent chooses between the two, and a simple request
+needs no record of work:
 `spec:docs/specification.md` "or MAY return a direct `Message` response for simple interactions."
-There is nothing to ask about later. You sent no `contextId`, so the agent made one, and it has to
+There is no task to ask about later. You sent no `contextId`, so the agent made one, and it has to
 tell you: `spec:docs/specification.md` "it **MUST** be included in the response (either".
 
 ### Step 2: a refusal
@@ -115,6 +114,7 @@ The reason is in `status.message`, a message from the agent about the state:
 `spec:specification/a2a.proto` "A message associated with the status."
 `REJECTED` is *terminal*, which means that the task has ended:
 `spec:specification/a2a.proto` "has determined it can't or won't proceed. This is a terminal state."
+The diagram in the Goal left this state out, so that you could predict it.
 
 ### Step 3: the agent asks a question
 
@@ -136,7 +136,7 @@ The question is in `status.message`, and the state is `INPUT_REQUIRED`. The task
 It waits for you. The specification calls this state *interrupted*:
 `spec:specification/a2a.proto` "the agent requires additional user input to proceed. This is an interrupted state."
 Four states end a task: `COMPLETED`, `FAILED`, `CANCELED` and `REJECTED`
-(`spec:docs/specification.md` "The stream MUST terminate when the task reaches a terminal state").
+(`spec:docs/specification.md` "The operation MUST wait until the task reaches a terminal state (`TASK_STATE_COMPLETED`, `TASK_STATE_FAILED`, `TASK_STATE_CANCELED`, `TASK_STATE_REJECTED`)").
 
 ### Step 4: answer the question
 
@@ -149,18 +149,18 @@ shell puts the value in place of `$TASK`.
 <!-- run -->
 ```sh
 TASK=$(.venv/bin/python -m labtap.value runs/lesson-02.jsonl \
-  'SendMessage reply task TASK_STATE_INPUT_REQUIRED' /result/task/id)
+  'SendMessage reply task TASK_STATE_INPUT_REQUIRED' /result/task/id) &&
 curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9998/ \
   -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
   -d @- <<EOF
 {"jsonrpc":"2.0","id":4,"method":"SendMessage","params":{"message":
- {"role":"ROLE_USER","messageId":"tck-artifact-text-1","taskId":"$TASK","parts":[{"text":"hello"}]}}}
+ {"role":"ROLE_USER","messageId":"tck-artifact-text-1","taskId":"$TASK","parts":[{"text":"Paris"}]}}}
 EOF
 ```
 
 <!-- expect -->
 ```text
-{"result":{"task":{"id":"…","contextId":"…","status":{"state":"TASK_STATE_COMPLETED","timestamp":"…"},"artifacts":[{"artifactId":"…","parts":[{"text":"Generated text content"}]}],"history":[{"messageId":"lab-ask-1","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"hello"}]},{"messageId":"…","contextId":"…","taskId":"…","role":"ROLE_AGENT","parts":[{"text":"Which city?"}]},{"messageId":"tck-artifact-text-1","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"hello"}]}]}},"id":4,"jsonrpc":"2.0"}
+{"result":{"task":{"id":"…","contextId":"…","status":{"state":"TASK_STATE_COMPLETED","timestamp":"…"},"artifacts":[{"artifactId":"…","parts":[{"text":"Generated text content"}]}],"history":[{"messageId":"lab-ask-1","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"hello"}]},{"messageId":"…","contextId":"…","taskId":"…","role":"ROLE_AGENT","parts":[{"text":"Which city?"}]},{"messageId":"tck-artifact-text-1","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"Paris"}]}]}},"id":4,"jsonrpc":"2.0"}
 HTTP 200
 ```
 
@@ -170,8 +170,9 @@ has the task's `contextId`:
 
 The result is in `artifacts`. Messages are for talking, and artifacts are for results:
 `spec:docs/specification.md` "Results SHOULD BE returned using Artifacts associated with a Task."
-`history` holds both sides: your first message, the agent's question and your answer
-(`spec:specification/a2a.proto` "The history of interactions from a `Task`.").
+`history` now holds both sides: your first message, the agent's question and your answer. In step 3
+the question was only in `status.message`. This agent keeps every message; another may not:
+`spec:docs/specification.md` "not all Messages are guaranteed to be persisted in the Task history".
 
 ### Step 5: fetch the task, with less history
 
@@ -181,7 +182,7 @@ The result is in `artifacts`. Messages are for talking, and artifacts are for re
 <!-- run -->
 ```sh
 TASK=$(.venv/bin/python -m labtap.value runs/lesson-02.jsonl \
-  'SendMessage reply task TASK_STATE_INPUT_REQUIRED' /result/task/id)
+  'SendMessage reply task TASK_STATE_INPUT_REQUIRED' /result/task/id) &&
 curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9998/ \
   -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
   -d @- <<EOF
@@ -191,7 +192,7 @@ EOF
 
 <!-- expect -->
 ```text
-{"result":{"id":"…","contextId":"…","status":{"state":"TASK_STATE_COMPLETED","timestamp":"…"},"artifacts":[{"artifactId":"…","parts":[{"text":"Generated text content"}]}],"history":[{"messageId":"tck-artifact-text-1","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"hello"}]}]},"id":5,"jsonrpc":"2.0"}
+{"result":{"id":"…","contextId":"…","status":{"state":"TASK_STATE_COMPLETED","timestamp":"…"},"artifacts":[{"artifactId":"…","parts":[{"text":"Generated text content"}]}],"history":[{"messageId":"tck-artifact-text-1","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"Paris"}]}]},"id":5,"jsonrpc":"2.0"}
 HTTP 200
 ```
 
@@ -207,14 +208,14 @@ The work does not end by itself. By default, `SendMessage` answers only when the
 is interrupted: `spec:docs/specification.md` "Operations are blocking by default".
 `curl` would wait. `returnImmediately` asks for the reply at once:
 `spec:docs/specification.md` "MUST return immediately after creating the task".
-One sentence of the specification reads as if every call returned at once
+Elsewhere the specification reads as if every call returned at once
 (`spec:docs/specification.md` "return immediately with either task information or response message");
 follow the rule about blocking.
 
 <!-- run -->
 ```sh
 CONTEXT=$(.venv/bin/python -m labtap.value runs/lesson-02.jsonl \
-  'SendMessage reply task TASK_STATE_INPUT_REQUIRED' /result/task/contextId)
+  'SendMessage reply task TASK_STATE_INPUT_REQUIRED' /result/task/contextId) &&
 curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9998/ \
   -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
   -d @- <<EOF
@@ -236,12 +237,11 @@ The task's `id` is new and the `contextId` is step 3's. The state is `WORKING`: 
 
 Asking again and again how a task is doing is called *polling*:
 `spec:docs/specification.md` "It is the caller's responsibility to poll for updates using".
-The label of step 6's reply is how `labtap.value` finds this second task.
 
 <!-- run -->
 ```sh
 WORK=$(.venv/bin/python -m labtap.value runs/lesson-02.jsonl \
-  'SendMessage reply task TASK_STATE_WORKING' /result/task/id)
+  'SendMessage reply task TASK_STATE_WORKING' /result/task/id) &&
 curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9998/ \
   -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
   -d @- <<EOF
@@ -264,7 +264,7 @@ This one can.
 <!-- run -->
 ```sh
 WORK=$(.venv/bin/python -m labtap.value runs/lesson-02.jsonl \
-  'SendMessage reply task TASK_STATE_WORKING' /result/task/id)
+  'SendMessage reply task TASK_STATE_WORKING' /result/task/id) &&
 curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9998/ \
   -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
   -d @- <<EOF
@@ -288,7 +288,7 @@ The reply is the task, now `CANCELED`.
 <!-- run -->
 ```sh
 CONTEXT=$(.venv/bin/python -m labtap.value runs/lesson-02.jsonl \
-  'SendMessage reply task TASK_STATE_INPUT_REQUIRED' /result/task/contextId)
+  'SendMessage reply task TASK_STATE_INPUT_REQUIRED' /result/task/contextId) &&
 curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9998/ \
   -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
   -d @- <<EOF
@@ -298,7 +298,7 @@ EOF
 
 <!-- expect -->
 ```text
-{"result":{"tasks":[{"id":"…","contextId":"…","status":{"state":"TASK_STATE_CANCELED","timestamp":"…"},"history":[{"messageId":"lab-work-1","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"hello"}]}]},{"id":"…","contextId":"…","status":{"state":"TASK_STATE_COMPLETED","timestamp":"…"},"history":[{"messageId":"lab-ask-1","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"hello"}]},{"messageId":"…","contextId":"…","taskId":"…","role":"ROLE_AGENT","parts":[{"text":"Which city?"}]},{"messageId":"tck-artifact-text-1","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"hello"}]}]}],"pageSize":50,"totalSize":2,"nextPageToken":""},"id":9,"jsonrpc":"2.0"}
+{"result":{"tasks":[{"id":"…","contextId":"…","status":{"state":"TASK_STATE_CANCELED","timestamp":"…"},"history":[{"messageId":"lab-work-1","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"hello"}]}]},{"id":"…","contextId":"…","status":{"state":"TASK_STATE_COMPLETED","timestamp":"…"},"history":[{"messageId":"lab-ask-1","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"hello"}]},{"messageId":"…","contextId":"…","taskId":"…","role":"ROLE_AGENT","parts":[{"text":"Which city?"}]},{"messageId":"tck-artifact-text-1","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"Paris"}]}]}],"pageSize":50,"totalSize":2,"nextPageToken":""},"id":9,"jsonrpc":"2.0"}
 HTTP 200
 ```
 
@@ -311,16 +311,14 @@ Here both orders give the same list, so look at the `timestamp` of each status.
 
 The completed task has no `artifacts`. It did not lose them. You did not ask for them, and then
 `spec:docs/specification.md` "the artifacts field MUST be omitted entirely".
-`GetTask`, or `"includeArtifacts":true` here, shows them. `nextPageToken` is empty because this
-page holds everything:
-`spec:docs/specification.md` "the field MUST be set to an empty string".
+`GetTask`, or `"includeArtifacts":true` here, shows them.
 
 ### Step 10: write to a finished task
 
 <!-- run -->
 ```sh
 TASK=$(.venv/bin/python -m labtap.value runs/lesson-02.jsonl \
-  'SendMessage reply task TASK_STATE_INPUT_REQUIRED' /result/task/id)
+  'SendMessage reply task TASK_STATE_INPUT_REQUIRED' /result/task/id) &&
 curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9998/ \
   -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
   -d @- <<EOF
@@ -337,14 +335,14 @@ HTTP 200
 
 A finished task stays finished. Error -32004 is `UnsupportedOperationError`:
 `spec:docs/specification.md` "| `UnsupportedOperationError` | `-32004` |".
-It is what the specification lists for a message to a task in a terminal state, so the agent is
-right. To go on, start a new task in the same conversation, as step 6 did:
+Section 3.1.1 of the specification lists it, under Errors, for a message to a task in a terminal
+state, so the agent is right. To go on, start a new task in the same conversation, as step 6 did:
 `spec:docs/topics/life-of-a-task.md` "must initiate a new task within the same `contextId`".
 
 ## Read the trace
 
 The tap kept everything. In the notes file, `## <label> #<n>` is the note for the n-th frame with
-that label, since several requests here share a label.
+that label.
 
 <!-- run -->
 ```sh
@@ -451,7 +449,7 @@ sequenceDiagram
     Agent->>Client: SendMessage reply error -32004
 ```
 
-The trace holds more than a card fetch:
+`labtap.check`, as in lesson 01:
 
 <!-- run -->
 ```sh
@@ -487,8 +485,9 @@ The terms of the Goal:
 * artifact: `spec:specification/a2a.proto` "A set of output artifacts for a `Task`."
 
 All the states are one list in the definition: `spec:specification/a2a.proto` "enum TaskState {".
-The diagram in the Goal shows the moves that this lesson and its experiments make, plus `FAILED`,
-not every move that there is.
+The diagram in the Goal shows less. It adds `FAILED`, which nothing here reaches, and leaves out
+`SUBMITTED`, `REJECTED` and `AUTH_REQUIRED`. This agent creates each task as `SUBMITTED`,
+except for `lab-work`, and moves it on before it replies, so your trace never shows that state.
 
 What the test agent does for `lab-` messages:
 
@@ -496,15 +495,12 @@ What the test agent does for `lab-` messages:
 * the refusal: `lab:labagent/executor.py` "await updater.reject(reason)"
 * the work that never ends by itself: `lab:labagent/executor.py` "await asyncio.Event().wait()"
 
-The result of step 4 comes from the conformance kit's agent:
-`tck:sut/a2a-python/sut_agent.py` "if message_id.startswith('tck-artifact-text'):".
-The order of `ListTasks` is in the SDK:
-`sdk:server/tasks/inmemory_task_store.py` "tasks.sort(key=_list_sort_key, reverse=True)".
-
 ## Experiments
 
 Leave the first tap running. Open one more terminal at the repo root and start a second tap
 there, on port 9997, with an agent of its own. Type the `curl` commands in the second terminal.
+To repeat a call here, stop this second tap, start it again and go on from the wrong context: an
+extra call changes the frame number at the end.
 
 <!-- run: background -->
 ```sh
@@ -539,7 +535,7 @@ Answer it, but name another conversation:
 <!-- run -->
 ```sh
 TASK=$(.venv/bin/python -m labtap.value runs/lesson-02-experiments.jsonl \
-  'SendMessage reply task TASK_STATE_INPUT_REQUIRED' /result/task/id)
+  'SendMessage reply task TASK_STATE_INPUT_REQUIRED' /result/task/id) &&
 curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9997/ \
   -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
   -d @- <<EOF
@@ -563,7 +559,7 @@ The refused answer changed nothing. The task still waits:
 <!-- run -->
 ```sh
 TASK=$(.venv/bin/python -m labtap.value runs/lesson-02-experiments.jsonl \
-  'SendMessage reply task TASK_STATE_INPUT_REQUIRED' /result/task/id)
+  'SendMessage reply task TASK_STATE_INPUT_REQUIRED' /result/task/id) &&
 curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9997/ \
   -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
   -d @- <<EOF
@@ -579,7 +575,7 @@ HTTP 200
 
 ### Cancel twice
 
-Start work, then send the same cancel two times:
+Start work, then cancel it two times and fetch it:
 
 <!-- run -->
 ```sh
@@ -599,14 +595,17 @@ HTTP 200
 <!-- run -->
 ```sh
 WORK=$(.venv/bin/python -m labtap.value runs/lesson-02-experiments.jsonl \
-  'SendMessage reply task TASK_STATE_WORKING' /result/task/id)
+  'SendMessage reply task TASK_STATE_WORKING' /result/task/id) &&
 for n in 5 6; do
 curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9997/ \
   -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
   -d @- <<EOF
 {"jsonrpc":"2.0","id":$n,"method":"CancelTask","params":{"id":"$WORK"}}
 EOF
-done
+done &&
+curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9997/ \
+  -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
+  -d '{"jsonrpc":"2.0","id":7,"method":"GetTask","params":{"id":"'"$WORK"'"}}'
 ```
 
 <!-- expect -->
@@ -614,6 +613,8 @@ done
 {"result":{"id":"…","contextId":"…","status":{"state":"TASK_STATE_CANCELED","timestamp":"…"},"history":[{"messageId":"lab-work-2","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"hello"}]}]},"id":5,"jsonrpc":"2.0"}
 HTTP 200
 {"error":{"code":-32002,"message":"Task cannot be canceled","data":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"TASK_NOT_CANCELABLE","domain":"a2a-protocol.org","metadata":{}}]},"id":6,"jsonrpc":"2.0"}
+HTTP 200
+{"result":{"id":"…","contextId":"…","status":{"state":"TASK_STATE_CANCELED","timestamp":"…"},"history":[{"messageId":"lab-work-2","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"hello"}]}]},"id":7,"jsonrpc":"2.0"}
 HTTP 200
 ```
 
@@ -623,7 +624,8 @@ The specification calls cancel *idempotent*, which means that doing it twice is 
 `spec:docs/specification.md` "multiple cancellation requests have the same effect."
 It also says which tasks cannot be canceled:
 `spec:docs/specification.md` "The task is not in a cancelable state (e.g., already completed, failed, or canceled)."
-Both hold here. The task is the same after the second call as after the first. The reply is not.
+Both hold here. The last reply is the first one again, with the same `timestamp`: the second cancel
+changed nothing in the task. Only its reply was different.
 
 ### A field that the protocol does not have
 
@@ -634,7 +636,7 @@ its exit status.
 ```sh
 curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9997/ \
   -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
-  -d '{"jsonrpc":"2.0","id":7,"method":"SendMessage","params":{"message":
+  -d '{"jsonrpc":"2.0","id":8,"method":"SendMessage","params":{"message":
        {"role":"ROLE_USER","messageId":"tck-complete-task-3","colour":"red",
         "parts":[{"text":"hello"}]}}}'
 .venv/bin/python -m labtap.schema runs/lesson-02-experiments.jsonl || echo "exit status $?"
@@ -642,9 +644,9 @@ curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:9997/ \
 
 <!-- expect -->
 ```text
-{"result":{"task":{"id":"…","contextId":"…","status":{"state":"TASK_STATE_COMPLETED","message":{"messageId":"…","contextId":"…","taskId":"…","role":"ROLE_AGENT","parts":[{"text":"Hello from TCK"}]},"timestamp":"…"},"history":[{"messageId":"tck-complete-task-3","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"hello"}]}]}},"id":7,"jsonrpc":"2.0"}
+{"result":{"task":{"id":"…","contextId":"…","status":{"state":"TASK_STATE_COMPLETED","message":{"messageId":"…","contextId":"…","taskId":"…","role":"ROLE_AGENT","parts":[{"text":"Hello from TCK"}]},"timestamp":"…"},"history":[{"messageId":"tck-complete-task-3","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"hello"}]}]}},"id":8,"jsonrpc":"2.0"}
 HTTP 200
-frame 13, SendMessage request A2A-Version=1.0: /params/message/colour: no such field in Message
+frame 15, SendMessage request A2A-Version=1.0: /params/message/colour: no such field in Message
 exit status 1
 ```
 
@@ -671,28 +673,7 @@ This command prints each question of the lesson, its answer, and the value in yo
 <!-- expect -->
 ```text
 predict-message: …
-    answer: …
-    in your trace: …
-predict-refusal: …
-    answer: …
-    in your trace: …
-predict-context: …
-    answer: …
-    in your trace: …
-predict-artifact: …
-    answer: …
-    in your trace: …
-predict-list: …
-    answer: …
-    in your trace: …
-predict-finished: …
-    answer: …
-    in your trace: …
-check-history: …
-    answer: …
-    in your trace: …
-check-cancel: …
-    answer: …
+…
     in your trace: …
 ```
 
