@@ -1,15 +1,37 @@
-"""C1, C2: the lab executor's four behaviours, and what it leaves to the TCK's, on the real agent."""
+"""C1, C2: the lab executor's six behaviours, and what it leaves to the TCK's, on the real agent."""
 
 import asyncio
 import unittest
+from collections.abc import AsyncGenerator, Callable
 from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
-from a2a.types import Message, Part, Role, TaskState
+from a2a.server.context import ServerCallContext
+from a2a.server.request_handlers import DefaultRequestHandler
+from a2a.types import (
+    CancelTaskRequest,
+    GetTaskRequest,
+    Message,
+    Part,
+    Role,
+    SendMessageRequest,
+    Task,
+    TaskArtifactUpdateEvent,
+    TaskState,
+    TaskStatusUpdateEvent,
+)
 
+from labagent.__main__ import build_card, load_executor
 from labagent.executor import LabExecutor
-from tests.launcher import Launcher, call, send_message
+from labagent.store import LabStore
+from tests.launcher import LIMIT_S, Launcher, call, send_message, stream
+
+STEP = "One step further."
+NOTHING = "No task here waits for a step."
+PIECES = ["Paris ", "is the ", "capital."]
+# Far more turns of the event loop than a reply needs to reach the test.
+TURNS = 1000
 
 
 class LabExecutorTest(unittest.TestCase):
@@ -131,7 +153,7 @@ class LabExecutorTest(unittest.TestCase):
             mock.patch.object(asyncio.Event, "wait", forever),
             mock.patch.object(loop, "call_at", wraps=loop.call_at) as timers,
         ):
-            coroutine = LabExecutor(mock.Mock()).execute(context, queue)
+            coroutine = LabExecutor(mock.Mock(), LabStore()).execute(context, queue)
             running = loop.create_task(coroutine)
             await asyncio.wait([running, waiting], return_when=asyncio.FIRST_COMPLETED)
         self.assertFalse(running.done(), "lab-work ended by itself")
@@ -154,8 +176,8 @@ class LabExecutorTest(unittest.TestCase):
         self.assertEqual(self.history(waiting["id"]), ["lab-ask-4", "lab-nothing-2"])
         for task in (new, failed):
             self.assertEqual(self.state(task), "TASK_STATE_FAILED")
-            for name in ("lab-message", "lab-ask", "lab-reject", "lab-work"):
-                self.assertIn(name, self.said(task))
+            for name in ("message", "ask", "reject", "work", "stream", "next"):
+                self.assertIn(f"lab-{name}", self.said(task))
 
     def test_other_messages_reach_the_tck_executor(self) -> None:
         new = self.send("tck-complete-task-1")["task"]
@@ -170,6 +192,216 @@ class LabExecutorTest(unittest.TestCase):
         self.assertEqual(self.said(completed), "Hello from TCK")
         canceled = self.send("lab-ask-6")["task"]
         self.assertEqual(self.state(self.cancel(canceled["id"])), "TASK_STATE_CANCELED")
+
+
+class HeldStore(LabStore):
+    """Holds back every `save` of a task that `holds` picks, until `release`."""
+
+    def __init__(self, holds: Callable[[Task], bool]) -> None:
+        super().__init__()
+        self.holds = holds
+        self.held = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def save(self, task: Task, context: ServerCallContext) -> None:
+        if self.holds(task):
+            self.held.set()
+            await self.release.wait()
+        await super().save(task, context)
+
+
+def has_two_parts(task: Task) -> bool:
+    return len(task.artifacts) == 1 and len(task.artifacts[0].parts) == 2
+
+
+async def turns() -> None:
+    """Lets everything that can run, run. It waits for no time."""
+    for _ in range(TURNS):
+        await asyncio.sleep(0)
+
+
+async def soon(awaitable: Any) -> Any:
+    """The result of `awaitable`; the limit only makes a hang a failure."""
+    return await asyncio.wait_for(awaitable, LIMIT_S)
+
+
+def request(message_id: str, **fields: Any) -> SendMessageRequest:
+    message = Message(
+        message_id=message_id,
+        role=Role.ROLE_USER,
+        parts=[Part(text="hello")],
+        **fields,
+    )
+    return SendMessageRequest(message=message)
+
+
+def seen(event: Any) -> Any:
+    """What one event of a `lab-stream` stream says."""
+    if isinstance(event, TaskArtifactUpdateEvent):
+        artifact = event.artifact
+        texts = [part.text for part in artifact.parts]
+        return (artifact.artifact_id, texts, event.append, event.last_chunk)
+    assert isinstance(event, Task | TaskStatusUpdateEvent), event
+    kind = "task" if isinstance(event, Task) else "status"
+    return (kind, TaskState.Name(event.status.state))
+
+
+class LabStreamTest(unittest.IsolatedAsyncioTestCase):
+    """`lab-stream` and `lab-next`; C1 with the SDK's handler in this process."""
+
+    def use(self, store: LabStore) -> None:
+        self.context = ServerCallContext()
+        self.handler = DefaultRequestHandler(
+            agent_executor=LabExecutor(load_executor(), store),
+            task_store=store,
+            agent_card=build_card("http://127.0.0.1:1"),
+        )
+
+    async def start(self) -> tuple[str, AsyncGenerator[Any, None]]:
+        """A `lab-stream` task that has sent its first piece, and its stream."""
+        events = self.handler.on_message_send_stream(
+            request("lab-stream-1"), self.context
+        )
+        first = [await soon(anext(events)) for _ in range(3)]
+        self.assertEqual(
+            [seen(event) for event in first],
+            [
+                ("task", "TASK_STATE_SUBMITTED"),
+                ("status", "TASK_STATE_WORKING"),
+                ("answer", PIECES[:1], False, False),
+            ],
+        )
+        return first[0].id, events
+
+    def next_step(self, message_id: str, *task_ids: str) -> "asyncio.Task[str]":
+        """Sends a `lab-next`; the result is what it was answered."""
+
+        async def send() -> str:
+            params = request(message_id, reference_task_ids=task_ids)
+            answer = await self.handler.on_message_send(params, self.context)
+            assert isinstance(answer, Message), answer
+            self.assertEqual(answer.task_id, "")
+            text: str = answer.parts[0].text
+            return text
+
+        return asyncio.create_task(send())
+
+    async def get(self, task_id: str) -> Any:
+        return await self.handler.on_get_task(GetTaskRequest(id=task_id), self.context)
+
+    async def test_stream_waits_for_each_step(self) -> None:
+        self.use(LabStore())
+        task_id, events = await self.start()
+        for number, last in ((1, False), (2, True)):
+            following = asyncio.create_task(anext(events))
+            await turns()
+            self.assertFalse(following.done(), "a piece came with no lab-next")
+            answer = self.next_step(f"lab-next-{number}", task_id)
+            self.assertEqual(
+                seen(await soon(following)), ("answer", [PIECES[number]], True, last)
+            )
+            if not last:
+                self.assertEqual(await soon(answer), STEP)
+        rest = [seen(event) async for event in events]
+        self.assertEqual(rest, [("status", "TASK_STATE_COMPLETED")])
+        self.assertEqual(await soon(answer), STEP)
+
+    async def test_next_answers_after_the_step_is_saved(self) -> None:
+        store = HeldStore(has_two_parts)
+        self.use(store)
+        task_id, events = await self.start()
+        answer = self.next_step("lab-next-1", task_id)
+        await soon(store.held.wait())
+        await turns()
+        self.assertFalse(answer.done(), "lab-next answered before the save")
+        store.release.set()
+        self.assertEqual(await soon(answer), STEP)
+        task = await self.get(task_id)
+        self.assertEqual([p.text for p in task.artifacts[0].parts], PIECES[:2])
+        self.assertEqual(await soon(self.next_step("lab-next-2", task_id)), STEP)
+        self.assertEqual(len([event async for event in events]), 3)
+
+    async def test_next_without_a_step_to_take_says_so(self) -> None:
+        store = HeldStore(has_two_parts)
+        self.use(store)
+        self.assertEqual(await soon(self.next_step("lab-next-0", "none")), NOTHING)
+        task_id, events = await self.start()
+        # Held, so that all three are waiting before the second step is taken.
+        answers = [self.next_step(f"lab-next-{n}", task_id) for n in (1, 2, 3)]
+        await soon(store.held.wait())
+        await turns()
+        store.release.set()
+        self.assertEqual(
+            sorted(await soon(asyncio.gather(*answers))), sorted([STEP, STEP, NOTHING])
+        )
+        self.assertEqual(len([event async for event in events]), 3)
+        self.assertEqual(await soon(self.next_step("lab-next-4", task_id)), NOTHING)
+
+    async def test_cancel_frees_a_waiting_next(self) -> None:
+        store = HeldStore(has_two_parts)
+        self.use(store)
+        task_id, events = await self.start()
+        # One whose step is being saved, and one that is still in line.
+        answers = [self.next_step(f"lab-next-{n}", task_id) for n in (1, 2)]
+        await soon(store.held.wait())
+        await turns()
+        self.assertEqual([answer.done() for answer in answers], [False, False])
+        params = CancelTaskRequest(id=task_id)
+        cancel = asyncio.create_task(self.handler.on_cancel_task(params, self.context))
+        self.assertEqual(await soon(asyncio.gather(*answers)), [NOTHING, NOTHING])
+        store.release.set()
+        canceled = await soon(cancel)
+        assert canceled is not None
+        self.assertEqual(canceled.status.state, TaskState.TASK_STATE_CANCELED)
+        task = await self.get(task_id)
+        self.assertEqual(task.status.state, TaskState.TASK_STATE_CANCELED)
+        self.assertEqual(await soon(self.next_step("lab-next-3", task_id)), NOTHING)
+        await events.aclose()
+
+    def test_dropped_stream_then_snapshot_then_new_events(self) -> None:
+        agent = Launcher()
+        self.addCleanup(agent.stop)
+
+        def next_step(message_id: str, task_id: str) -> str:
+            reply = send_message(agent.url, message_id, referenceTaskIds=[task_id])
+            text: str = reply["result"]["message"]["parts"][0]["text"]
+            return text
+
+        def texts(parts: list[Any]) -> list[str]:
+            return [part["text"] for part in parts]
+
+        message = {
+            "messageId": "lab-stream-1",
+            "role": "ROLE_USER",
+            "parts": [{"text": "hello"}],
+        }
+        params = {"message": message}
+        with stream(agent.url, "SendStreamingMessage", params) as events:
+            task_id = next(events)["result"]["task"]["id"]
+            next(events)
+            piece = next(events)["result"]["artifactUpdate"]
+            self.assertEqual(texts(piece["artifact"]["parts"]), PIECES[:1])
+        self.assertEqual(next_step("lab-next-1", task_id), STEP)
+        with stream(agent.url, "SubscribeToTask", {"id": task_id}) as events:
+            snapshot = next(events)["result"]["task"]
+            self.assertEqual(snapshot["id"], task_id)
+            self.assertEqual(snapshot["status"]["state"], "TASK_STATE_WORKING")
+            [artifact] = snapshot["artifacts"]
+            self.assertEqual(texts(artifact["parts"]), PIECES[:2])
+            self.assertEqual(next_step("lab-next-2", task_id), STEP)
+            rest = [event["result"] for event in events]
+        self.assertEqual(
+            [list(result) for result in rest], [["artifactUpdate"], ["statusUpdate"]]
+        )
+        last = rest[0]["artifactUpdate"]
+        self.assertEqual(texts(last["artifact"]["parts"]), PIECES[2:])
+        self.assertEqual((last["append"], last["lastChunk"]), (True, True))
+        state = rest[1]["statusUpdate"]["status"]["state"]
+        self.assertEqual(state, "TASK_STATE_COMPLETED")
+        task = call(agent.url, "GetTask", {"id": task_id})["result"]
+        [artifact] = task["artifacts"]
+        self.assertEqual(artifact["artifactId"], "answer")
+        self.assertEqual(texts(artifact["parts"]), PIECES)
 
 
 if __name__ == "__main__":

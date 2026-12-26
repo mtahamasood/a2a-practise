@@ -1,5 +1,6 @@
 """Runs `python -m labagent` for the tests, and waits on events only: never for a time."""
 
+import contextlib
 import json
 import os
 import selectors
@@ -10,6 +11,7 @@ import tempfile
 import time
 import urllib.request
 import uuid
+from collections.abc import Iterator
 from pathlib import Path
 from typing import IO, Any
 
@@ -83,21 +85,44 @@ class Launcher:
         self.log.close()
 
 
-def call(url: str, method: str, params: dict[str, Any]) -> Any:
-    """One JSON-RPC call at version 1.0; returns the whole reply."""
+def _post(url: str, method: str, params: dict[str, Any]) -> urllib.request.Request:
+    """A JSON-RPC request at version 1.0."""
     request = {
         "jsonrpc": "2.0",
         "id": str(uuid.uuid4()),
         "method": method,
         "params": params,
     }
-    post = urllib.request.Request(
+    return urllib.request.Request(
         url,
         data=json.dumps(request).encode(),
         headers={"Content-Type": "application/json", "A2A-Version": "1.0"},
     )
+
+
+def call(url: str, method: str, params: dict[str, Any]) -> Any:
+    """One JSON-RPC call; returns the whole reply."""
+    post = _post(url, method, params)
     with urllib.request.urlopen(post, timeout=LIMIT_S) as reply:
         return json.load(reply)
+
+
+@contextlib.contextmanager
+def stream(url: str, method: str, params: dict[str, Any]) -> Iterator[Iterator[Any]]:
+    """A stream's events, one by one as they come; leaving closes the connection.
+
+    A request that is refused gets no stream: its one reply is then the one item.
+    """
+    post = _post(url, method, params)
+    with urllib.request.urlopen(post, timeout=LIMIT_S) as reply:
+        if reply.headers.get_content_type() != "text/event-stream":
+            yield iter([json.load(reply)])
+        else:
+            yield (
+                json.loads(line.removeprefix(b"data:"))
+                for line in reply
+                if line.startswith(b"data:")
+            )
 
 
 def send_message(url: str, message_id: str, **fields: Any) -> Any:

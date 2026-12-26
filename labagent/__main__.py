@@ -12,11 +12,11 @@ import uvicorn
 from a2a.server.agent_execution.agent_executor import AgentExecutor
 from a2a.server.request_handlers import DefaultRequestHandler
 from a2a.server.routes import create_agent_card_routes, create_jsonrpc_routes
-from a2a.server.tasks.inmemory_task_store import InMemoryTaskStore
 from a2a.types import AgentCapabilities, AgentCard, AgentInterface, AgentSkill
 from starlette.applications import Starlette
 
 from labagent.executor import LabExecutor
+from labagent.store import LabStore
 
 HOST = "127.0.0.1"
 EXECUTOR = (
@@ -62,9 +62,10 @@ def build_card(url: str) -> AgentCard:
 
 
 def build_app(card: AgentCard) -> Starlette:
+    store = LabStore()
     handler = DefaultRequestHandler(
-        agent_executor=LabExecutor(load_executor()),
-        task_store=InMemoryTaskStore(),
+        agent_executor=LabExecutor(load_executor(), store),
+        task_store=store,
         agent_card=card,
         validate_input_modes=True,
     )
