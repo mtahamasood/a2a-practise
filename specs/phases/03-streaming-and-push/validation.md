@@ -7,23 +7,24 @@ last column or a better one, recorded in the Result as
 
 ## Claim code
 
-The changes to `labagent/executor.py`, `labtap/show.py`, `labtap/schema.py` and `tools/lessons.py`.
+`labagent/store.py`, and the changes to `labagent/executor.py`, `labtap/show.py`, `labtap/schema.py` and `tools/lessons.py`.
 
 Tests wait for events, never for a time. **No test compares the order of frames on two connections.** A
 test that needs a stream to stand still uses `lab-stream`, and moves it with `lab-next`. A test that
-must show that something has *not* happened yet does it in its own process, by the order of the calls.
+must show that something has *not* happened yet does it in its own process: it holds the store's `save`,
+gives the event loop a fixed number of turns (`asyncio.sleep(0)`, which waits for no time), and looks.
 
 ## C. Correctness
 
 | Row | Claim | Checks | Claim? and mutation |
 | --- | --- | --- | --- |
-| C1 | `lab-stream` sends the task, `WORKING` and the first piece, and then nothing until a `lab-next` names it; each `lab-next` moves it one step, and answers only after that step is stored (in the test's own process, with `stored` replaced by one that logs); a `lab-next` that names no running stream says so; a cancel while it waits gives `CANCELED` and leaves no `lab-next` waiting | `tests/test_executor.py::LabStreamTest::test_stream_waits_for_each_step`, `tests/test_executor.py::LabStreamTest::test_next_answers_after_the_step_is_stored`, `tests/test_executor.py::LabStreamTest::test_next_without_a_running_stream_says_so`, `tests/test_executor.py::LabStreamTest::test_cancel_frees_a_waiting_next` | yes: send all pieces at once; set the event before `stored`; leave out the `finally` |
+| C1 | `lab-stream` sends the task, `WORKING` and the first piece, and then nothing until a `lab-next` names it. `lab-next` answers `One step further.` only after its step is saved: with the SDK's handler in the test's own process and a store whose `save` of the second piece is held, it has not answered, and after the release it has, and `GetTask` shows two parts. Of three sent at once, one is told that no task waits, and so is one that names no running stream. A cancel while that `save` is held frees the `lab-next` that waits for it, with the same answer; the task ends as `CANCELED`, and a `lab-next` sent later is answered too. The text for an unknown prefix has all six names | `tests/test_executor.py::LabStreamTest::test_stream_waits_for_each_step`, `tests/test_executor.py::LabStreamTest::test_next_answers_after_the_step_is_saved`, `tests/test_executor.py::LabStreamTest::test_next_without_a_step_to_take_says_so`, `tests/test_executor.py::LabStreamTest::test_cancel_frees_a_waiting_next`, `tests/test_executor.py::LabExecutorTest::test_unknown_lab_prefix_fails_the_task` | yes: send all pieces at once; set the future before the wait for the save; leave out the `finally`; give `True` in the `finally` |
 | C2 | After a stream is dropped at the first piece and one `lab-next`, `SubscribeToTask` sends the task first, with both parts, then only the third piece and `COMPLETED`, and ends; `GetTask` then shows one artifact with three parts | `tests/test_executor.py::LabStreamTest::test_dropped_stream_then_snapshot_then_new_events` | yes: send the second piece without `append`; send the third piece before the wait |
-| C3 | With `--by-connection`, two traces that differ only in how two connections interleave print the same labels, numbers, notes and diagram; inside a connection the order stays, also for events of one record; without the option the order is the trace's | `tests/test_show.py::ByConnectionTest::test_two_interleavings_print_the_same`, `tests/test_show.py::ByConnectionTest::test_order_inside_a_connection_stays`, `tests/test_show.py::ByConnectionTest::test_plain_view_keeps_the_order_of_the_trace` | yes: leave out the sort; sort by connection and label; always sort |
-| C4 | A stream that the client left passes the schema check; it is a fault if an event in it is unended; a stream cut by the agent or by the tap, and a reply cut by the client, stay faults | `tests/test_schema.py::EnvelopeTest::test_stream_the_client_left_passes`, `tests/test_schema.py::EnvelopeTest::test_other_cuts_are_faults` | yes: pass every cut stream; do not look at the unended event |
+| C3 | With `--by-connection`, two traces that differ only in how two connections interleave print the same labels, numbers, notes and diagram; inside a connection the order stays, also for events of one record; the diagram names each connection before its first arrow; without the option the order is the trace's and the diagram has no such line | `tests/test_show.py::ByConnectionTest::test_two_interleavings_print_the_same`, `tests/test_show.py::ByConnectionTest::test_order_inside_a_connection_stays`, `tests/test_show.py::ByConnectionTest::test_diagram_names_each_connection`, `tests/test_show.py::ByConnectionTest::test_plain_view_keeps_the_order_of_the_trace` | yes: leave out the sort; sort by connection and label; always sort; leave the connection's line out |
+| C4 | A stream that the client left passes the schema check; it is a fault if an event in it is unended; a stream labelled as cut by the agent or by the tap, and a reply cut by the client, stay faults | `tests/test_schema.py::EnvelopeTest::test_stream_the_client_left_passes`, `tests/test_schema.py::EnvelopeTest::test_other_cuts_are_faults` | yes: pass every cut stream; do not look at the unended event |
 | C5 | The lesson runner does not compare a CR directly before a line's LF, and does compare any other CR | `tests/test_lessons.py::LessonsTest::test_carriage_return_at_a_line_end_is_not_compared` | yes: drop every CR; drop none |
-| C6 | Every frame passes the schema check in a recording of one stream for each `lab-` behaviour and for each prefix in the TCK's executor but `test-resubscribe-message-id`, of a dropped stream, and of `SubscribeToTask` on a running and on a finished task | `tests/test_schema_e2e.py::RecordedStreamsTest::test_every_stream_passes_the_schema` | yes: take D3's rule out |
-| C7 | Lesson 03, its walkthrough and its answers exist; its `run` blocks hold `labtap.show --by-connection` with `--notes` and with `--mermaid`, `labtap.check`, `labtap.schema` and `labtap.answers`; the frames in its `mermaid` expect block are, in order, those of D5's table, with the drop and the second `lab-next`, and G9 ties that block to a real run; every frame has a note | `tests/test_lessons.py::LessonsTest::test_lesson_03_shows_notes_check_schema_and_answers`, `tests/test_lessons.py::LessonsTest::test_lesson_03_shows_every_step`, `docs/lessons/03-streaming.md`, `docs/lessons/03-streaming.answers.json`, `docs/walkthrough/03-streaming.md` | yes: remove the `labtap.schema` block on the lesson's trace; remove step 3 with its notes and question; remove one note |
+| C6 | Every frame passes the schema check in a recording of one stream for each `lab-` behaviour (`lab-work` ended with `CancelTask`, `lab-stream` with two `lab-next`) and for each prefix in the TCK's executor but `test-resubscribe-message-id`, of a dropped stream, and of `SubscribeToTask` on a running, a finished and an unknown task. The recording also holds one stream of each streaming method on a task that comes to wait, and the test asserts how each goes on, by its events, before the task is ended | `tests/test_schema_e2e.py::RecordedStreamsTest::test_every_stream_passes_the_schema`, `tests/test_schema_e2e.py::RecordedStreamsTest::test_two_streams_of_a_task_that_waits` | yes: take D3's rule out |
+| C7 | Lesson 03, its walkthrough and its answers exist; its `run` blocks hold `labtap.show --by-connection` with `--notes` and with `--mermaid`, the plain `labtap.show`, `labtap.check`, `labtap.schema` and `labtap.answers`; the frames in its `mermaid` expect block are, in order and under their connections, those of D5's table, with the drop and the second `lab-next`, and G9 ties that block to a real run; every frame has a note | `tests/test_lessons.py::LessonsTest::test_lesson_03_shows_notes_check_schema_and_answers`, `tests/test_lessons.py::LessonsTest::test_lesson_03_shows_every_step`, `docs/lessons/03-streaming.md`, `docs/lessons/03-streaming.answers.json`, `docs/walkthrough/03-streaming.md` | yes: remove the `labtap.schema` block on the lesson's trace; remove step 3 with its notes and question; remove one note |
 
 The TCK's MUST level (G5) and the running of the lesson (G9) are gates and have no row.
 
@@ -44,8 +45,8 @@ The TCK's MUST level (G5) and the running of the lesson (G9) are gates and have 
      a `tck-stream-artifact-text-` message. What does the subscriber get, from first to last?
   2. Predict: two clients listen to one working task. One loses its connection. Then a third client
      cancels the task. What does the client that is still there get?
-  3. Debug: a client lost its stream and subscribed again. It builds the text from `artifactUpdate`
-     events only, and a piece in the middle is missing. What did it do wrong?
+  3. Debug: a client lost its stream after the first piece and went on. Its text comes out as
+     `Paris Paris is the capital.`, and `ListTasks` shows one task more than expected. What did it do?
 
   If the owner waives J2, R36's lesson test takes its place. The Result then says "lesson tested, the
   owner's understanding not checked".
@@ -55,9 +56,9 @@ The TCK's MUST level (G5) and the running of the lesson (G9) are gates and have 
 
 Not done if: the TCK, its executor or the SDK was edited; the card, the G5 allowlist or its minimum
 changed; a test or a lesson block sleeps or races for a state; a test or an `expect` block fixes an
-order between two connections; a schema rule was loosened to let a frame pass, other than D3's; a frame
-of the lesson has no note; the lesson says that a missed event is sent again, that the end of a stream
-is the end of a task, or that `lab-next` is part of A2A; the output of lessons 01 or 02 changed; run
+order that the protocol leaves open between two connections; a schema rule was loosened to let a frame
+pass, other than D3's; a frame of the lesson has no note; the diagram of lesson 01 or 02 changed;
+the lesson says that a missed event is sent again, that the end of a stream is the end of a task, or that `lab-next` is part of A2A; the output of lessons 01 or 02 changed; run
 output is tracked; a check is still pending in G7; the Result cites no passed CI run of `main`; or the
 cited run's commit does not say `- Status: closed`.
 
