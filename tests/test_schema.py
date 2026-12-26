@@ -347,6 +347,46 @@ class EnvelopeTest(unittest.TestCase):
             line = "schema: no frames in the trace\n"
             self.assertEqual(run(Made().text()), (1, line))
 
+    def test_stream_the_client_left_passes(self) -> None:
+        for leave in (Made.end, Made.lost):
+            with self.subTest(leave.__name__):
+                made = streaming(b": ping\r\n\r\n", event(answer({"task": TASK})))
+                leave(made, "client")
+                self.assertIn(
+                    "SendStreamingMessage stream cut by client", made.labels()
+                )
+                self.assertEqual(faults(made), [])
+        with self.subTest("before the first event"):
+            self.assertEqual(faults(streaming().end("client")), [])
+        with self.subTest("an unended event"):
+            made = streaming(event(answer({"task": TASK})), b"data: {}\r\n")
+            self.assertEqual(pointers(faults(made.end("client"))), ["4 /"])
+        with self.subTest("the events are still checked"):
+            made = streaming(event(answer(TASK))).end("client")
+            self.assertIn("3 /result/id", pointers(faults(made)))
+
+    def test_other_cuts_are_faults(self) -> None:
+        asked = json.dumps(request()).encode()
+        half = message("HTTP/1.1 200 OK", ["Content-Length: 9"])
+        cases = {
+            "stream cut by agent": (streaming().end("agent"), ["3 /"]),
+            "stream cut by tap": (streaming().add("stop"), ["3 /"]),
+            "reply cut by client": (
+                Made().client(post(asked)).agent(half).end("client"),
+                ["2 /"],
+            ),
+            "request cut by client": (
+                Made().client(post(asked)[:-5]).end("client"),
+                ["1 /"],
+            ),
+        }
+        for name, (made, expected) in cases.items():
+            with self.subTest(name):
+                self.assertTrue(
+                    made.labels()[-1].endswith(name.removeprefix("stream "))
+                )
+                self.assertEqual(pointers(faults(made)), expected)
+
     def test_frames_with_nothing_to_check_pass(self) -> None:
         made = Made().client(get()).agent(reply(CARD))
         asked = json.dumps(request("SendStreamingMessage")).encode()
@@ -407,6 +447,15 @@ class EnvelopeTest(unittest.TestCase):
             "frame 1, SendMessage request no A2A-Version: /params/message/\\x1b: "
             "no such field in Message\n",
         )
+
+
+def streaming(*sent: bytes) -> Made:
+    """A stream that has not ended, with one chunk for each of `sent`."""
+    asked = json.dumps(request("SendStreamingMessage")).encode()
+    made = Made().client(post(asked)).agent(stream_head())
+    for data in sent:
+        made.agent(chunk(data))
+    return made
 
 
 def module(*args: str) -> subprocess.CompletedProcess[str]:

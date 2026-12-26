@@ -1,6 +1,7 @@
 """The viewer's timeline, diagram and notes view (phase 1 D6, C9 and C10)."""
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -345,6 +346,131 @@ class NotesTest(unittest.TestCase):
         self.assertEqual(
             out.splitlines()[-1],
             "frames: 4; without a note: 0; notes not used: one reply, another request",
+        )
+
+
+def said(state: str) -> bytes:
+    """One event of a stream, as a chunk."""
+    body = {"id": 1, "result": {"statusUpdate": {"status": {"state": state}}}}
+    return chunk(event(body))
+
+
+def piece() -> bytes:
+    return chunk(event({"id": 1, "result": {"artifactUpdate": {}}}))
+
+
+def two_connections(order: str) -> Made:
+    """A stream on connection 1 and two calls on connection 3. Each letter of `order`
+    takes the next record of one of them: `s` of the stream, `c` of the calls.
+    """
+    asked = rpc("SendMessage", VERSION)
+    records = {
+        "s": [
+            ("client", rpc("SendStreamingMessage", VERSION)),
+            ("agent", stream_head()),
+            # Two events of one record.
+            ("agent", said("TASK_STATE_WORKING") + piece()),
+            ("agent", said("TASK_STATE_COMPLETED") + LAST_CHUNK),
+        ],
+        "c": [
+            ("client", asked),
+            ("agent", reply(ERROR)),
+            ("client", asked),
+            ("agent", reply(ERROR)),
+        ],
+    }
+    conns = {"s": 1, "c": 3}
+    made = Made()
+    taken = {key: iter(value) for key, value in records.items()}
+    for key in order:
+        side, data = next(taken[key])
+        made.data(side, data, conns[key])
+    return made
+
+
+# The calls begin first, and their last reply comes before the stream's end.
+ONE, OTHER = "cssscccs", "sscccssc"
+STREAM = "SendStreamingMessage"
+OF_THE_STREAM = [
+    f"{STREAM} request A2A-Version=1.0",
+    f"{STREAM} stream start",
+    f"{STREAM} event statusUpdate TASK_STATE_WORKING",
+    f"{STREAM} event artifactUpdate",
+    f"{STREAM} event statusUpdate TASK_STATE_COMPLETED",
+    f"{STREAM} stream end",
+]
+OF_THE_CALLS = [LABELS[2], ERRED] * 2
+ROW = re.compile(r" *(\d+) +[\d.]+ ms +(?:client|agent) +(.*?) +\d+ B +conn (\d+)")
+
+
+def rows(out: str) -> list[tuple[int, str, int]]:
+    """The number, label and connection of each line of the timeline."""
+    found = [ROW.fullmatch(line) for line in out.splitlines()]
+    return [(int(row[1]), row[2], int(row[3])) for row in found if row]
+
+
+def without_time(out: str) -> str:
+    """The `ms` column is the only one that may differ between two interleavings."""
+    return re.sub(r" +[\d.]+ ms ", " ", out)
+
+
+class ByConnectionTest(unittest.TestCase):
+    def shown(self, made: Made, *args: str, notes: str | None = None) -> str:
+        code, out, err = show(made.text(), *args, notes=notes)
+        self.assertEqual((code, err), (0, ""), out)
+        return out
+
+    def test_two_interleavings_print_the_same(self) -> None:
+        one, other = two_connections(ONE), two_connections(OTHER)
+        self.assertNotEqual(one.labels(), other.labels())
+        labels = [*OF_THE_STREAM, *OF_THE_CALLS]
+        notes = notes_for(*dict.fromkeys(labels), f"{ERRED} #2")
+        for args, text in ((("--full",), None), ((), notes), (("--mermaid",), None)):
+            with self.subTest(args, notes=bool(text)):
+                first, second = [
+                    self.shown(made, "--by-connection", *args, notes=text)
+                    for made in (one, other)
+                ]
+                self.assertEqual(without_time(first), without_time(second))
+        out = self.shown(one, "--by-connection", notes=notes)
+        self.assertEqual([row[:2] for row in rows(out)], list(enumerate(labels, 1)))
+        # The numbered note counts in the printed order.
+        self.assertIn((10, f"{ERRED} #2"), noted(out))
+
+    def test_order_inside_a_connection_stays(self) -> None:
+        for order in (ONE, OTHER):
+            with self.subTest(order):
+                out = self.shown(two_connections(order), "--by-connection")
+                self.assertEqual(
+                    [row[1:] for row in rows(out)],
+                    [(label, 1) for label in OF_THE_STREAM]
+                    + [(label, 3) for label in OF_THE_CALLS],
+                )
+
+    def test_diagram_names_each_connection(self) -> None:
+        out = self.shown(two_connections(ONE), "--by-connection", "--mermaid")
+        arrows = {True: "Client->>Agent", False: "Agent->>Client"}
+        expected = ["sequenceDiagram"]
+        for conn, labels in ((1, OF_THE_STREAM), (3, OF_THE_CALLS)):
+            expected.append(f"    Note over Client,Agent: connection {conn}")
+            expected += [
+                f"    {arrows[' request' in label]}: {label}" for label in labels
+            ]
+        self.assertEqual(out.splitlines(), expected)
+
+    def test_plain_view_keeps_the_order_of_the_trace(self) -> None:
+        made = two_connections(ONE)
+        out = self.shown(made)
+        self.assertEqual(
+            [row[1:] for row in rows(out)],
+            [(frame.label, frame.conn) for frame in made.frames()],
+        )
+        self.assertEqual(rows(out)[0][1:], (LABELS[2], 3))
+        diagram = self.shown(made, "--mermaid")
+        self.assertNotIn("Note over", diagram)
+        self.assertEqual(
+            [line.split(": ", 1)[1] for line in diagram.splitlines()[1:]],
+            made.labels(),
         )
 
 

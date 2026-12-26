@@ -171,6 +171,11 @@ def _error(value: Any, faults: list[str]) -> None:
             faults.append(f"/error/data/{index}: not an object with @type")
 
 
+def _unended(frame: Frame) -> list[str]:
+    """The fault of a stream whose last bytes are of an event that never ended."""
+    return ["/: an unended event"] if frame.body else []
+
+
 def _kind_of_request(frame: Frame) -> str:
     """`card`, `rpc` or `other`, by the request line."""
     words = frame.start_line.split()
@@ -225,7 +230,11 @@ class Schema:
         if no_data or frame.kind == "stream start":
             return []
         if frame.kind == "stream end":
-            return ["/: an unended event"] if frame.body else []
+            return _unended(frame)
+        # A client may leave a stream, and its events were checked one by one (phase 3
+        # D3). After a half-close by the client the label cannot tell who cut (R30).
+        if frame.kind == "cut" and frame.label.endswith(" stream cut by client"):
+            return _unended(frame)
         if frame.kind not in ("request", "reply", "event"):
             return [f"/: cannot be checked: {frame.kind}"]
         if request is None:

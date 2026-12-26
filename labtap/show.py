@@ -1,7 +1,8 @@
 """`python -m labtap.show <trace>`: the frames, for a learner to read (phase 1 D6, C9, C10).
 
 A timeline, with `--full` the bytes of each frame, with `--notes` the note of each label, or of one frame of it (phase 2 D3); or with
-`--mermaid` a sequence diagram. What came from the wire is escaped; a note is printed as written.
+`--mermaid` a sequence diagram. With `--by-connection` the frames are printed one connection
+after the other (phase 3 D2). What came from the wire is escaped; a note is printed as written.
 """
 
 import argparse
@@ -180,12 +181,21 @@ def view(
     return lines
 
 
-def mermaid(found: list[Frame]) -> list[str]:
-    """One arrow per frame. A label holds nothing that ends a Mermaid message (D5)."""
+def mermaid(found: list[Frame], by_connection: bool = False) -> list[str]:
+    """One arrow per frame. A label holds nothing that ends a Mermaid message (D5).
+
+    With `by_connection` the frames are in the order of their connections, and a line
+    before the first arrow of each names it.
+    """
     arrows = {"client": "Client->>Agent", "agent": "Agent->>Client"}
-    return ["sequenceDiagram"] + [
-        f"    {arrows[frame.sender]}: {frame.label}" for frame in found
-    ]
+    lines = ["sequenceDiagram"]
+    conn: int | None = None
+    for frame in found:
+        if by_connection and frame.conn != conn:
+            conn = frame.conn
+            lines.append(f"    Note over Client,Agent: connection {conn}")
+        lines.append(f"    {arrows[frame.sender]}: {frame.label}")
+    return lines
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -194,12 +204,20 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--notes", type=Path)
     parser.add_argument("--mermaid", action="store_true")
+    parser.add_argument(
+        "--by-connection",
+        action="store_true",
+        help="one connection after the other; the frame numbers then differ from "
+        "those of labtap.schema",
+    )
     args = parser.parse_args(argv)
     if args.mermaid and (args.full or args.notes):
         parser.error("--mermaid takes neither --full nor --notes")
     _, found = read_frames("labtap.show", args.trace)
+    if args.by_connection:  # stable: inside a connection the order stays
+        found = sorted(found, key=lambda frame: frame.conn)
     if args.mermaid:
-        print("\n".join(mermaid(found)))
+        print("\n".join(mermaid(found, args.by_connection)))
         return
     notes: dict[str, list[str]] | None = None
     twice: list[str] = []
