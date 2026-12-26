@@ -33,6 +33,7 @@ register row.
 - **A14** (2026-12-27): "use yourselef as a controller and keep the context bloat in control. delegate tasks and get work done through sub agents of optimal type, model and effort . OPtimize for context , efficiency , correctness and clock time to completion of the work in this session .  you may use up to 10 sub agents simultaneously. In this session, do not ask me about recommendations that are high confidence and low risk , and decide them yourself but do log them and their rationale." (for that session only; the log is `audits/decisions-phase-02.md`)
 - **A15** (2026-12-27): "in this session wherever you neeed my input , spawn two agents : one at opus xhigh and the other as sonnet high , assume they are both me , and ask them , whatever they return with , llog to git and evaluaate yourselef and decide in best interest of project objectives without waiting interactively for me" (for that session only; it came after the owner was asked to do phase 2's owner check or to waive it)
 - **A16** (2026-12-27): "insstead of me approving , simulate me by two agents : one on opus xhigh and other on sonnet high and have ethem go through it and provide feedback then you evaluate the feedback and incorporarate everything aligned with project obkectives , do not wait for my interactive repsonse" (answering that the phase 3 spec, after its review, would be brought to the owner for approval)
+- **A17** (2026-12-27): "proceed with the phase 3 build once the stand-ins approve" (after A16)
 
 ## Domain nouns
 
