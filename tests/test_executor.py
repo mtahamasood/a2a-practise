@@ -1,6 +1,7 @@
 """C1, C2: the lab executor's six behaviours, and what it leaves to the TCK's, on the real agent."""
 
 import asyncio
+import contextlib
 import unittest
 from collections.abc import AsyncGenerator, Callable
 from types import SimpleNamespace
@@ -21,6 +22,7 @@ from a2a.types import (
     TaskState,
     TaskStatusUpdateEvent,
 )
+from a2a.utils.errors import A2AError
 
 from labagent.__main__ import build_card, load_executor
 from labagent.executor import LabExecutor
@@ -250,6 +252,7 @@ class LabStreamTest(unittest.IsolatedAsyncioTestCase):
     """`lab-stream` and `lab-next`; C1 with the SDK's handler in this process."""
 
     def use(self, store: LabStore) -> None:
+        self.store = store
         self.context = ServerCallContext()
         self.handler = DefaultRequestHandler(
             agent_executor=LabExecutor(load_executor(), store),
@@ -257,12 +260,25 @@ class LabStreamTest(unittest.IsolatedAsyncioTestCase):
             agent_card=build_card("http://127.0.0.1:1"),
         )
 
+    async def settle(self, task_id: str, events: AsyncGenerator[Any, None]) -> None:
+        """Ends what a failed test leaves: the SDK's loop could not close otherwise."""
+        if isinstance(self.store, HeldStore):
+            self.store.release.set()
+        with contextlib.suppress(RuntimeError):  # an `anext` still runs
+            await events.aclose()
+        with contextlib.suppress(A2AError):  # the task has ended
+            params = CancelTaskRequest(id=task_id)
+            await soon(self.handler.on_cancel_task(params, self.context))
+        await turns()
+
     async def start(self) -> tuple[str, AsyncGenerator[Any, None]]:
         """A `lab-stream` task that has sent its first piece, and its stream."""
         events = self.handler.on_message_send_stream(
             request("lab-stream-1"), self.context
         )
+
         first = [await soon(anext(events)) for _ in range(3)]
+        self.addAsyncCleanup(self.settle, first[0].id, events)
         self.assertEqual(
             [seen(event) for event in first],
             [
@@ -340,7 +356,7 @@ class LabStreamTest(unittest.IsolatedAsyncioTestCase):
     async def test_cancel_frees_a_waiting_next(self) -> None:
         store = HeldStore(has_two_parts)
         self.use(store)
-        task_id, events = await self.start()
+        task_id, _ = await self.start()
         # One whose step is being saved, and one that is still in line.
         answers = [self.next_step(f"lab-next-{n}", task_id) for n in (1, 2)]
         await soon(store.held.wait())
@@ -356,7 +372,6 @@ class LabStreamTest(unittest.IsolatedAsyncioTestCase):
         task = await self.get(task_id)
         self.assertEqual(task.status.state, TaskState.TASK_STATE_CANCELED)
         self.assertEqual(await soon(self.next_step("lab-next-3", task_id)), NOTHING)
-        await events.aclose()
 
     def test_dropped_stream_then_snapshot_then_new_events(self) -> None:
         agent = Launcher()
