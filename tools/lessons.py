@@ -197,9 +197,11 @@ def matches(expected: list[str], actual: list[str]) -> bool:
 
 
 def lines_of(output: bytes) -> list[str]:
-    return (
-        output.decode(errors="replace").removesuffix("\n").split("\n") if output else []
-    )
+    """The lines of a block's output. SSE ends a line with CR LF, so one CR directly before
+    an LF is dropped (phase 3 D4).
+    """
+    text = output.decode(errors="replace").replace("\r\n", "\n")
+    return text.removesuffix("\n").split("\n") if output else []
 
 
 def shown(title: str, lines: list[str]) -> str:

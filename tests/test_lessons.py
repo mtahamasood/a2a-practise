@@ -178,6 +178,17 @@ class LessonsTest(unittest.TestCase):
         self.assert_passes(run("true", ""))
         self.assert_fails(run("echo a.c", "abc\n"), "a.c")
 
+    def test_carriage_return_at_a_line_end_is_not_compared(self) -> None:
+        self.assert_passes(run("printf 'one\\r\\ntwo\\r\\n'", "one\ntwo\n"))
+        # A background program's first line is compared too.
+        crlf = SERVE.replace('print("ready 1"', 'print("ready 1\\r"')
+        (self.root / "crlf.py").write_text(crlf)
+        self.assert_passes(background(f"{PYTHON} crlf.py 0", "ready 1\n"))
+        # Any other CR counts: inside a line, a second one, and one with no LF after it.
+        for output in ("o\\rne\\n", "one\\r\\r\\n", "one\\r"):
+            with self.subTest(output):
+                self.assert_fails(run(f"printf '{output}'", "one\n"), "differs")
+
     def test_failing_command_in_the_middle_fails(self) -> None:
         for script in ("false\necho done", "false | cat\necho done"):
             with self.subTest(script):
