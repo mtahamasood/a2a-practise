@@ -93,6 +93,9 @@ CI:
 - Green on `phase-02-spec` at `970ced0`, the first run with lesson 02: run 51202847867.
 - Green on `phase-02-spec` at `d22cc3f`, after both reviews' fixes: run 51203854554.
 - Green on `phase-02-spec` at `67fd4de`: run 51967145113.
+- Green on `phase-02-spec` at `cd1d0c4`, after the learner walk's fixes: run 52020202623.
+- Green on `phase-02-spec` at `c865f01`: run 52020662509.
+- Green on `main` at `c865f01`, the commit that closes the phase: run 52020894715.
 
 M1, size and cost: 2,321 lines added up to `d22cc3f`: 483 of code, 984 of tests and 854 of lesson text
 and README, against an estimate of 3,000 (R32).
