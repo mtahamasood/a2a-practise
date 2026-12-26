@@ -68,6 +68,12 @@ cited run's commit does not say `- Status: closed`.
 
 Seen to fail (each mutation applied by hand, then reverted):
 
+- C1 — `labagent/executor.py`: all pieces sent at once — `tests/test_executor.py::LabStreamTest::test_stream_waits_for_each_step` — `628cd35`
+- C1 — `labagent/executor.py`: the future set before the wait for the save — `tests/test_executor.py::LabStreamTest::test_next_answers_after_the_step_is_saved`, `tests/test_executor.py::LabStreamTest::test_cancel_frees_a_waiting_next` — `628cd35`
+- C1 — `labagent/executor.py`: the `finally` left out — `tests/test_executor.py::LabStreamTest::test_cancel_frees_a_waiting_next`, `tests/test_executor.py::LabStreamTest::test_next_without_a_step_to_take_says_so` — `628cd35`
+- C1 — `labagent/executor.py`: `True` given in the `finally` — `tests/test_executor.py::LabStreamTest::test_cancel_frees_a_waiting_next`, `tests/test_executor.py::LabStreamTest::test_next_without_a_step_to_take_says_so` — `628cd35`
+- C2 — `labagent/executor.py`: the second piece sent without `append` — `tests/test_executor.py::LabStreamTest::test_dropped_stream_then_snapshot_then_new_events` — `628cd35`
+- C2 — `labagent/executor.py`: the third piece sent before the wait — `tests/test_executor.py::LabStreamTest::test_dropped_stream_then_snapshot_then_new_events` — `628cd35`
 - C3 — `labtap/show.py`: the sort left out — `tests/test_show.py::ByConnectionTest::test_two_interleavings_print_the_same`, `tests/test_show.py::ByConnectionTest::test_order_inside_a_connection_stays`, `tests/test_show.py::ByConnectionTest::test_diagram_names_each_connection` — `d4ed457`
 - C3 — `labtap/show.py`: sorted by connection and label — `tests/test_show.py::ByConnectionTest::test_two_interleavings_print_the_same`, `tests/test_show.py::ByConnectionTest::test_order_inside_a_connection_stays`, `tests/test_show.py::ByConnectionTest::test_diagram_names_each_connection` — `d4ed457`
 - C3 — `labtap/show.py`: always sorted — `tests/test_show.py::ByConnectionTest::test_plain_view_keeps_the_order_of_the_trace` — `d4ed457`
