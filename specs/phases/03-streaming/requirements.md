@@ -4,9 +4,9 @@ Facts were read on 2026-12-27 from the pins in `tech-stack.md`. Those marked *(r
 that day with throwaway code: D1's executor behind the tap, and D2-D4 in a scratch copy. The spec
 review, `audits/spec-review-phase-03.md`, is folded in, and what it changed was run again.
 
-**This spec proposes a split (R37), as R23 expected.** It specifies streaming in full. Push
-notifications and the raw client become phase 3b, outlined at the end. The folder keeps the name that
-the roadmap's row gave it. If the owner says no to the split, this spec goes back for a second part.
+**Phase 3 is split (R37), as R23 expected.** This spec holds streaming in full. Push notifications and
+the raw client become phase 3b, outlined at the end. The spec was approved under A16 and not by the
+owner in person: `audits/owner-review-phase-03-spec.md`.
 
 ## Objective
 
@@ -90,7 +90,7 @@ inside one connection, in the order in which they came. Everything after that fo
 order: the numbers, `--notes` with its `#<n>`, `--full` and `--mermaid`. Without the option nothing
 changes, and the diagrams of lessons 01 and 02 stay as they are *(run)*.
 - With both options, `--mermaid` prints `Note over Client,Agent: connection <n>` before the first arrow of
-  each connection. A diagram is read as time from top to bottom. Here that is true inside a
+  each connection. `<n>` is the timeline's `conn` number, which starts at 0. A diagram is read as time from top to bottom. Here that is true inside a
   connection and not between two, and the line shows where one ends.
 - `labtap.schema` keeps the trace's numbers. Its faults name the label too, and the help text of
   `--by-connection` says that the numbers differ.
@@ -145,22 +145,34 @@ sed -u '/artifactUpdate/q' <(exec curl -sSN http://127.0.0.1:9998/ \
        {"role":"ROLE_USER","messageId":"lab-stream-1","parts":[{"text":"hello"}]}}}')
 kill $!; wait $! || true
 ```
-Step 4 sends the second message when it has read the snapshot, and ends when the stream ends:
+Step 4 prints up to the snapshot, sends the second message, and prints the rest:
 ```sh
 TASK=$(.venv/bin/python -m labtap.value runs/lesson-03.jsonl \
   'SendStreamingMessage event artifactUpdate' /result/artifactUpdate/taskId) &&
-send() { curl -sSN http://127.0.0.1:9998/ -H 'Content-Type: application/json' \
-  -H 'A2A-Version: 1.0' -d "$1"; } &&
-send '{"jsonrpc":"2.0","id":4,"method":"SubscribeToTask","params":{"id":"'$TASK'"}}' |
-while IFS= read -r line; do
-  echo "$line"
-  case $line in *'"task":'*)
-    send '{"jsonrpc":"2.0","id":5,"method":"SendMessage","params":{"message":
-      {"role":"ROLE_USER","messageId":"lab-next-2","referenceTaskIds":["'$TASK'"],
-       "parts":[{"text":"go on"}]}}}' > /dev/null ;;
-  esac
-done
+curl -sSN http://127.0.0.1:9998/ \
+  -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
+  -d '{"jsonrpc":"2.0","id":4,"method":"SubscribeToTask","params":{"id":"'$TASK'"}}' |
+{
+  sed -u '/"task":/q'
+  curl -sS http://127.0.0.1:9998/ \
+    -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
+    -d '{"jsonrpc":"2.0","id":5,"method":"SendMessage","params":{"message":
+         {"role":"ROLE_USER","messageId":"lab-next-2","referenceTaskIds":["'$TASK'"],
+          "parts":[{"text":"go on"}]}}}' > /dev/null
+  cat
+}
 ```
+On a finished task this block shows the one-line `-32004` reply; the draft's loop hid it *(run)*. Above
+each of the two blocks the lesson says in plain words what it does:
+- Step 2 prints lines up to the first `artifactUpdate` and then ends `curl`. Ctrl-C by hand does the
+  same, but a stream left open for 15 s gets one more frame, which shifts the numbered notes.
+- Step 4 has three parts: `sed` prints up to the snapshot, `curl` sends `lab-next-2` and throws that
+  reply away (the trace keeps it), and `cat` prints the rest. If step 3 was left out, step 4 does not
+  come back, because the agent waits for one more message: press Ctrl-C, start the tap again, and go
+  on from step 1.
+- A real client takes the task's id from the stream's events and keeps it, because it needs the id to
+  come back. The blocks here read it from the trace instead.
+
 A background program is no choice for step 4: G9 fails one that ends before the lesson does.
 
 **Read the trace** has five `run` blocks on `runs/lesson-03.jsonl`: `labtap.show --by-connection
@@ -171,6 +183,19 @@ without the notes passed G9's runner 10 times of 10, four of them with the CPU s
 *(run)*. **Check yourself** ends with `labtap.answers`.
 
 What the texts must get right:
+- What makes a reply a stream is its header `Content-Type: text/event-stream` (§9.4.2). Each event here is
+  one line that starts with `data:`, and an empty line ends it. The header is there before the first
+  event, so a client looks at it to know how to read the reply. Steps 1 and 6 use
+  `-w '\nHTTP %{http_code} %{content_type}\n'`: step 1 ends with `HTTP 200 text/event-stream;
+  charset=utf-8`, step 6 with `HTTP 200 application/json` *(run)*.
+- Before Predict: `lab-stream` is a habit of this test agent. It sends one piece and then waits. Each
+  `lab-next` lets it make one more. It waits in the same way while a client still listens. A drop does
+  not pause a task, and a real agent does not wait for anyone to listen. That `lab-next` answers only
+  once its step is saved is a habit too.
+- A client looks for `streaming: true` on the card first.
+- What a client does when a stream ends: a task that has ended is done; one that waits for input needs an
+  answer; for any other, subscribe again.
+- These events carry no `id:` line, so SSE's own way to resume (`Last-Event-ID`) has nothing to ask for.
 - A stream is **one** HTTP reply to one request. Each event is a whole JSON-RPC reply with that
   request's `id`.
 - `SUBMITTED` is a state that lesson 02 could not show. A stream shows it because it sends each change.
@@ -215,7 +240,7 @@ As phase 2's D7. `docs/walkthrough/03-streaming.md` has a note for every frame o
 `#<n>` counted in the order of `--by-connection`. `stream start` and `stream end` have notes too: they
 are where the learner sees one reply stay open. In `docs/lessons/03-streaming.answers.json`,
 **Predict** asks:
-1. what is the first event of step 1's stream; 2. the client leaves in step 2; does the task go on;
+1. what is the first event of step 1's stream; 2. the client leaves in step 2; does that cancel the task;
 3. a piece is made in step 3, while nobody listens; is it lost, sent again as an event, or in the
 snapshot (evidence: `/result/task/artifacts/0/parts/1/text` in `SubscribeToTask event task
 TASK_STATE_WORKING`); 4. how many artifacts and parts does step 5 show; 5. what does step 6 return.
@@ -261,7 +286,7 @@ passes 60% before step 3 is done, finish the step, hand off, and go on in a new 
 
 ## The split
 
-**Recommendation: split.** Phase 3 is streaming, with lesson 03. Phase 3b is push and the raw client,
+**Decided: split.** Phase 3 is streaming, with lesson 03. Phase 3b is push and the raw client,
 with lesson 04, its own spec, review and close, in `specs/phases/03b-push-and-raw-client/`. G7 sorts
 that folder after this one, and demands that this one is closed first. Phases 4-7 keep their numbers.
 
@@ -281,6 +306,7 @@ that folder after this one, and demands that this one is closed first. Phases 4-
   parts would be more even. But the client's tour would then lack push, or be opened again in 3b.
 
 ### Phase 3b in outline (not approved with this spec)
+- **At its close,** the Result lists which owner checks of the core lab were taken in person.
 - **The agent.** The card says `pushNotifications: true`, and the handler gets a config store and a
   sender. Without the card or the store, `CreateTaskPushNotificationConfig` returns `-32003`. Without
   the sender it works and nothing is delivered *(run)*. With push off, a config inside `SendMessage`
@@ -305,11 +331,11 @@ that folder after this one, and demands that this one is closed first. Phases 4-
 
 ## Register rows
 
-Proposed here, and added to `mission.md` only when the owner approves:
+Added to `mission.md` when the spec was approved (A16):
 
 | Id | Decision |
 | --- | --- |
-| R37 | Owner approved the phase 3 spec; phase 3 may be built. Phase 3 is split: 3 is streaming (lesson 03, about 1,500 lines), and 3b is push and the raw client (lesson 04, its own spec and close, no go/no-go). Amends R6: the core lab is phases 0-3b. Phase 4 ships lesson 05. Settles R23's question and amends the roadmap's row 3. |
+| R37 | Phase 3 spec approved under A16: two agents standing in for the owner gave feedback, and the controlling session weighed it and decided. **The owner has not read or approved it in person.** Phase 3 may be built (A17). Phase 3 is split: 3 is streaming (lesson 03, about 1,500 lines), and 3b is push and the raw client (lesson 04, its own spec and close, no go/no-go). Amends R6: the core lab is phases 0-3b. Phase 4 ships lesson 05. Settles R23's question and amends the roadmap's row 3. |
 | R38 | The lab executor gets `lab-stream` and `lab-next`, and the agent's in-memory store says when a task was saved. Chunked artifacts are shown with `lab-stream`; the TCK's broken `tck-stream-artifact-chunked` is shown once, as an error inside a stream. Amends R33, settles R21's question for phase 3. |
 | R39 | `labtap.show --by-connection`: the protocol fixes no order between connections, so lessons with two at once print them one after the other, and the diagram names each. Amends phase 1 D6. |
 | R40 | The schema check passes a stream that the client left, if no event in it is unended. After a half-close by the client the label cannot tell who cut (R30), so such a stream passes too. Amends phase 2 D5 and R35. |

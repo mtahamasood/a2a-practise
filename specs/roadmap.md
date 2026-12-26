@@ -7,7 +7,8 @@ a `lesson-NN` tag. Every phase closes with all of the following, never deferred 
 round, its seen-to-fail records, a learner walk of its lesson in a clean clone, a 15-minute owner
 check (explain, change, debug) or, if the owner waives it, a lesson test (R36), and a passed GitHub CI run whose ID its Result cites.
 
-Phases 0-3 are the core lab. Phases 4-7 each start only on an owner go/no-go (R6), taken at
+Phases 0-3b are the core lab (R37); 3b needs no go/no-go. Lesson 04 belongs to 3b, so phase 4 ships
+lesson 05. Phases 4-7 each start only on an owner go/no-go (R6), taken at
 the previous close with that phase's measured cost in hand.
 
 ## Terms
@@ -34,7 +35,8 @@ the previous close with that phase's measured cost in hand.
 | 0 | **Setup and charter** | Constitution and phase 0 spec approved; from a `git clone --recurse-submodules`, `scripts/bootstrap.sh` checks the pins and builds both Python environments, writing nothing inside `vendor/`; the lab launcher serves the reference agent over JSON-RPC on 127.0.0.1 with a card URL it is given; the TCK's MUST tests over JSON-RPC pass against it under G5's rules (R14) with no non-loopback listener; `scripts/gate.sh` passes locally and in CI; the phase's cost is recorded and phases 1-3 re-sized from it. |
 | 1 | **Tap, viewer, the card and one message** | The tap records every HTTP exchange (requests, replies, SSE events) between client and agent while forwarding bytes unchanged; the viewer shows a trace as a timeline, a Mermaid diagram, and with walkthrough notes inline; a trace holding only the card fetch fails a check; lesson 01 (curl: fetch the card, send one message with and without `A2A-Version`) runs as written and is explained frame by frame. |
 | 2 | **The task lifecycle** | Lesson 02 drives the reference agent through working, input-required, completed and cancel, with `contextId` across turns, artifacts, `GetTask` and `ListTasks`; a small lab executor supplies the Message reply and `rejected`, and lesson 02 shows both; the TCK's executor stays unchanged (R27); every frame passes the schema check built from the pinned proto; the TCK MUST level stays a gate. |
-| 3 | **Streaming and push** | Lesson 03 covers SSE status and artifact updates, `SubscribeToTask` after a dropped stream (no replay: snapshot then new events), and push notifications to a local webhook behind a second tap listener; tests check order only within one channel and tolerate duplicate webhook deliveries; a raw Python client (no SDK) runs the lesson 01-03 tour. |
+| 3 | **Streaming** | Lesson 03 covers SSE status and artifact updates and `SubscribeToTask` after a dropped stream (no replay: snapshot then new events); tests check order only within one channel. |
+| 3b | **Push and the raw client** | Lesson 04 covers push notifications to a local webhook behind a second tap listener; tests check order only within one channel and tolerate duplicate webhook deliveries; a raw Python client (no SDK) runs the lesson 01-04 tour, push included. |
 | 4 | **Three bindings and the edge lab** (go/no-go) | Starts with the gRPC capture spike (R17); one conversation recorded over JSON-RPC, HTTP+JSON and gRPC and diffed; edge experiments (no or bad `A2A-Version`, unknown method, wrong media type, missing auth, unsupported required extension) recorded and explained against the spec. |
 | 5 | **Trust and extensions** (go/no-go) | Security schemes on the card, `AUTH_REQUIRED`, the extended card, a signed card verified by hand (JWS over JCS), and the `A2A-Extensions` header, each recorded and explained. |
 | 6 | **SDKs and interop** (go/no-go) | The raw client and the Python SDK client run the same tour and the diff is explained; an a2a-go agent built from pinned source is the peer for the same tour; one request is followed through its source; the TCK run is itself a lesson. |

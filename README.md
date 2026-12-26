@@ -19,7 +19,8 @@ between a client and the agent, and a viewer for what was recorded.
 
 Phase 2 added [lesson 02](docs/lessons/02-task-lifecycle.md), which takes tasks through their
 states, from the first message to the end, and a check of every recorded frame against the
-protocol's own definition. Next is phase 3, streaming and push notifications. The plan is in
+protocol's own definition. Phase 3, streaming, is in progress; push
+notifications follow in phase 3b. The plan is in
 [`specs/roadmap.md`](specs/roadmap.md).
 
 ## Setup
