@@ -37,7 +37,7 @@ claims=""
 run() {
   case "$1" in
     G1) .venv/bin/ruff check . ;;
-    G2) .venv/bin/mypy ;;
+    G2) "$python" -m mypy ;;
     G3) "$python" -m unittest "${unit[@]}" ;;
     G4) "$python" -m unittest "${e2e[@]}" ;;
     G5) "$python" -m tools.g5 ;;
