@@ -64,7 +64,7 @@ not say `- Status: closed`.
 
 ## Result
 
-- Status: open
+- Status: closed
 
 Seen to fail (each mutation applied by hand, then reverted):
 
@@ -92,6 +92,7 @@ CI:
 - Green on `phase-02-spec` at `41f246d`, after build step 1: run 51200746986.
 - Green on `phase-02-spec` at `970ced0`, the first run with lesson 02: run 51202847867.
 - Green on `phase-02-spec` at `d22cc3f`, after both reviews' fixes: run 51203854554.
+- Green on `phase-02-spec` at `67fd4de`: run 51967145113.
 
 M1, size and cost: 2,321 lines added up to `d22cc3f`: 483 of code, 984 of tests and 854 of lesson text
 and README, against an estimate of 3,000 (R32).
@@ -99,6 +100,7 @@ and README, against an estimate of 3,000 (R32).
 | Date | Work | Hours | Commits | Agent runs | 5h usage | 7d usage |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-23 | spec, its review, build steps 1-4, review round and fixes | about 0.9 | 14, `80ce3b4`..`d22cc3f` | 1 spec reviewer, 4 builders (all resumed but one), 2 reviewers | 68% to 92% | 41% to 44% |
+| 2026-12-27 | learner walk, lesson test, stand-ins, fixes, close | about 0.6 (estimate) | from `cd1d0c4` | 1 walker, 1 lesson tester, 2 stand-ins for the owner | 0% to 3% | 58% to 58% |
 
 M2: the whole gate takes 123 s; G9 alone takes 8 s.
 
@@ -106,4 +108,13 @@ Review round: two parts, by Opus at high effort on work that Sonnet built:
 `audits/review-phase-02-code.md` (3 major, 9 minor) and `audits/review-phase-02-lesson.md` (2 major, 9
 minor). All are fixed; what remains is decision 9 in `audits/decisions-phase-02.md`.
 
-Still open: J1 (learner walk), J2 (owner check), J3 (both diagrams on GitHub), and the close.
+J1: `audits/learner-walk-phase-02.md`. The learner reached the end, and every command printed what the
+lesson says. Seven findings about wording, all fixed. All 8 answers were right, but one was given away
+by a heading (fixed), and the two under *Check yourself* only test recall.
+
+J2: waived by the owner (A15, R36), not passed. **Lesson tested, the owner's understanding not
+checked.** The lesson test found one fault, fixed before the close. Evaluation, with the reports of the
+two stand-ins: `audits/owner-check-phase-02.md`.
+
+J3: looked at on GitHub on 2026-12-27, at `67fd4de`, at desktop and mobile width. Both diagrams draw.
+The state diagram gained one arrow after that.

@@ -48,6 +48,8 @@ Per phase, fixed before phase 1:
 - Learner walk: a fresh agent with no project context follows the new lesson from the README in a
   clean clone; its list of stalls and wrong answers is committed, its log is not.
 - Owner check: 15 minutes, explain one exchange, change one thing and predict, debug one fault.
+  If the owner waives it, a lesson test takes its place (R36): one fresh agent that has read only the
+  lessons predicts the answers in writing, then runs them.
 
 **Lean fallback**, triggered when the 5-hour usage passes 75% during a phase or the phase runs 50%
 over its estimate: the review reads the diff without reproducing minor findings, and the learner

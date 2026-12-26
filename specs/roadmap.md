@@ -5,7 +5,7 @@ One phase at a time. A phase starts only when the previous one is closed, and it
 Exit criteria are binary. Every phase from 1 on ships its lesson and walkthrough and closes with
 a `lesson-NN` tag. Every phase closes with all of the following, never deferred (R7): its review
 round, its seen-to-fail records, a learner walk of its lesson in a clean clone, a 15-minute owner
-check (explain, change, debug), and a passed GitHub CI run whose ID its Result cites.
+check (explain, change, debug) or, if the owner waives it, a lesson test (R36), and a passed GitHub CI run whose ID its Result cites.
 
 Phases 0-3 are the core lab. Phases 4-7 each start only on an owner go/no-go (R6), taken at
 the previous close with that phase's measured cost in hand.

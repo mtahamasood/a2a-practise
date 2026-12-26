@@ -7,7 +7,7 @@ A *task* is the agent's record of one piece of work, and its *state* says how fa
 A *message* is one turn of the talk: its `role` says who sent it, and its `parts` hold what was said.
 A `contextId` is an id that groups the tasks and messages of one conversation.
 An *artifact* is a result that a task produced, such as a text or a file.
-Some states of a task, without `TASK_STATE_`. Most tasks here are `SUBMITTED` for a moment first:
+Some states of a task and some of the moves between them, without `TASK_STATE_`. Most tasks here are `SUBMITTED` for a moment first:
 
 ```mermaid
 stateDiagram-v2
@@ -15,6 +15,7 @@ stateDiagram-v2
     [*] --> INPUT_REQUIRED
     [*] --> COMPLETED
     INPUT_REQUIRED --> COMPLETED
+    INPUT_REQUIRED --> CANCELED
     WORKING --> CANCELED
     WORKING --> FAILED
     COMPLETED --> [*]
@@ -284,6 +285,8 @@ HTTP 200
 ```
 
 The reply is the task, now `CANCELED`.
+
+A task that waits for your answer can be canceled in the same way.
 
 ### Step 9: list the conversation
 
@@ -578,6 +581,11 @@ EOF
 {"result":{"id":"…","contextId":"…","status":{"state":"TASK_STATE_INPUT_REQUIRED","message":{"messageId":"…","contextId":"…","taskId":"…","role":"ROLE_AGENT","parts":[{"text":"Which city?"}]},"timestamp":"…"},"history":[{"messageId":"lab-ask-2","contextId":"…","taskId":"…","role":"ROLE_USER","parts":[{"text":"hello"}]}]},"id":3,"jsonrpc":"2.0"}
 HTTP 200
 ```
+
+A `taskId` that the agent never gave out is refused too, with error -32001, `TaskNotFoundError`:
+`spec:docs/specification.md` "if the provided `taskId` does not correspond to an existing task".
+No task is made. Only the agent makes task ids:
+`spec:docs/specification.md` "Client-provided `taskId` values for creating new tasks is **NOT** supported".
 
 ### Cancel twice
 

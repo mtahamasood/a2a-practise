@@ -13,13 +13,14 @@ parameters, and gets back a result or an error. The
 
 ## Status
 
-Phases 0 and 1 are closed. Phase 0 set up the pins, the reference agent, the conformance run and
+Phases 0, 1 and 2 are closed. Phase 0 set up the pins, the reference agent, the conformance run and
 the gates. Phase 1 added [lesson 01](docs/lessons/01-first-message.md), a recorder that sits
 between a client and the agent, and a viewer for what was recorded.
 
-Phase 2, the life of a task, is in progress. Its
-[lesson 02](docs/lessons/02-task-lifecycle.md) takes tasks through their states, from the first
-message to the end. The plan is in [`specs/roadmap.md`](specs/roadmap.md).
+Phase 2 added [lesson 02](docs/lessons/02-task-lifecycle.md), which takes tasks through their
+states, from the first message to the end, and a check of every recorded frame against the
+protocol's own definition. Next is phase 3, streaming and push notifications. The plan is in
+[`specs/roadmap.md`](specs/roadmap.md).
 
 ## Setup
 
