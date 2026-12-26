@@ -65,3 +65,14 @@ cited run's commit does not say `- Status: closed`.
 ## Result
 
 - Status: open
+
+Seen to fail (each mutation applied by hand, then reverted):
+
+- C3 — `labtap/show.py`: the sort left out — `tests/test_show.py::ByConnectionTest::test_two_interleavings_print_the_same`, `tests/test_show.py::ByConnectionTest::test_order_inside_a_connection_stays`, `tests/test_show.py::ByConnectionTest::test_diagram_names_each_connection` — `d4ed457`
+- C3 — `labtap/show.py`: sorted by connection and label — `tests/test_show.py::ByConnectionTest::test_two_interleavings_print_the_same`, `tests/test_show.py::ByConnectionTest::test_order_inside_a_connection_stays`, `tests/test_show.py::ByConnectionTest::test_diagram_names_each_connection` — `d4ed457`
+- C3 — `labtap/show.py`: always sorted — `tests/test_show.py::ByConnectionTest::test_plain_view_keeps_the_order_of_the_trace` — `d4ed457`
+- C3 — `labtap/show.py`: the connection's line left out — `tests/test_show.py::ByConnectionTest::test_diagram_names_each_connection` — `d4ed457`
+- C4 — `labtap/schema.py`: every cut stream passed — `tests/test_schema.py::EnvelopeTest::test_other_cuts_are_faults` — `d4ed457`
+- C4 — `labtap/schema.py`: the unended event not looked at — `tests/test_schema.py::EnvelopeTest::test_stream_the_client_left_passes` — `d4ed457`
+- C5 — `tools/lessons.py`: every CR dropped — `tests/test_lessons.py::LessonsTest::test_carriage_return_at_a_line_end_is_not_compared` — `a6a1fb4`
+- C5 — `tools/lessons.py`: no CR dropped — `tests/test_lessons.py::LessonsTest::test_carriage_return_at_a_line_end_is_not_compared` — `a6a1fb4`
