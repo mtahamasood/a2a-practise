@@ -17,3 +17,13 @@ so do the stop points and the owner check (J2).
 | 8 | The code review runs while lesson 02 is still being written, and the lesson has its own review after. | The code was finished at `cc511d6`; phase 1 did the same. | A fix changes output that the lesson shows; G9 then names the block. |
 | 9 | All 12 findings of the code review are fixed. Two limits of the schema check are accepted: a bad date or a huge number in `metadata` shows only once the frame's other faults are gone, and JSON nested hundreds of levels deep is reported as too deep to check. | In both cases the frame is still named as faulty, so nothing passes unseen. | A learner fixes one fault and then sees the next. |
 | 10 | The lab executor's two extra behaviours, the new labels and the place of the schema check are proposals in the spec (R33-R35), not decided here. | They widen R27 and amend phase 1, so the owner approves them with the spec. | None: nothing is built before the approval. |
+
+On 2026-12-27 the owner gave the same instruction for the session that closes the phase.
+
+| # | Decision | Reason | If it is wrong |
+| --- | --- | --- | --- |
+| 11 | J3 was checked with a script that waits for GitHub's diagram frames, in a window tall enough for the longer one. | The usual screenshot tool closes before the frames load, and a frame taller than the window is captured blank. | None: both diagrams were seen drawn, at desktop and mobile width. |
+| 12 | While the learner walk runs, one fresh agent that has read only the two lessons predicts the three J2 questions and then runs them. | It tests the lesson at once, and a wrong answer is fixed together with the walk's findings. It does not replace the owner check, and no rule is changed by it. | The run is spent for nothing if the owner does J2. |
+| 13 | All seven findings of the learner walk are fixed, in one commit, by the controlling session and not by a builder. | Each is one or two lines of prose; a brief for a builder would have been longer than the edits. | The whole gate and G9 run on the result, so a broken block or citation shows. |
+| 14 | One detail that the J2 test agent missed stays out of the lesson until the owner check has been answered. | The added sentence would give away part of an answer to whoever takes the check. | None: it is added before the phase closes. |
+| 15 | Under A15, J2 and the three decisions of the close go to two stand-ins in one brief, the lessons first and the specs after. | One brief for all four saves a second pair of agents, and the order keeps the specs from giving away J2. | A stand-in reads ahead; its report says what it read. |

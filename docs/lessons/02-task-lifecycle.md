@@ -4,6 +4,7 @@
 
 Take tasks through their states with `curl`, then read the trace. This goes on from [lesson 01](01-first-message.md).
 A *task* is the agent's record of one piece of work, and its *state* says how far the work is.
+A *message* is one turn of the talk: its `role` says who sent it, and its `parts` hold what was said.
 A `contextId` is an id that groups the tasks and messages of one conversation.
 An *artifact* is a result that a task produced, such as a text or a file.
 Some states of a task, without `TASK_STATE_`. Most tasks here are `SUBMITTED` for a moment first:
@@ -70,7 +71,7 @@ It does not choose what an agent does.
 To repeat a step, or after a mistake, stop the tap, start it again and go on from step 1. An extra
 call shifts the numbered notes and the answers.
 
-### Step 1: an answer with no task
+### Step 1: a first message
 
 <!-- run -->
 ```sh
@@ -90,7 +91,8 @@ The reply holds a `message` and no `task`. The agent chooses between the two, an
 needs no record of work:
 `spec:docs/specification.md` "or MAY return a direct `Message` response for simple interactions."
 There is no task to ask about later. You sent no `contextId`, so the agent made one, and it has to
-tell you: `spec:docs/specification.md` "it **MUST** be included in the response (either".
+tell you. Here it is a field of the `message`:
+`spec:docs/specification.md` "If an agent generates a new `contextId`, it **MUST** be included in the response".
 
 ### Step 2: a refusal
 
@@ -167,6 +169,9 @@ HTTP 200
 It is the same task, now `COMPLETED`. You named the task and no conversation, and the reply still
 has the task's `contextId`:
 `spec:docs/specification.md` "Agents **MUST** infer `contextId` from the task if only `taskId` is provided".
+
+The start of your `messageId` told this agent to finish with a text artifact, whatever the answer says:
+`tck:sut/a2a-python/sut_agent.py` "if message_id.startswith('tck-artifact-text'):".
 
 The result is in `artifacts`. Messages are for talking, and artifacts are for results:
 `spec:docs/specification.md` "Results SHOULD BE returned using Artifacts associated with a Task."
@@ -307,7 +312,7 @@ there, because it has a `contextId` of its own. Step 1 made no task.
 
 The order is by last update, newest first, not by creation:
 `spec:docs/specification.md` "Tasks MUST be sorted by last update time in descending order."
-Here both orders give the same list, so look at the `timestamp` of each status.
+Here both orders give the same list, so your trace cannot show which of the two the agent used.
 
 The completed task has no `artifacts`. It did not lose them. You did not ask for them, and then
 `spec:docs/specification.md` "the artifacts field MUST be omitted entirely".
@@ -482,11 +487,12 @@ The terms of the Goal:
 
 * task: `spec:specification/a2a.proto` "`Task` is the core unit of action for A2A."
 * `contextId`: `spec:docs/specification.md` "A `contextId` is an identifier that logically groups multiple related"
+* message: `spec:specification/a2a.proto` "Identifies the sender of the message." and "Parts is the container of the message content."
 * artifact: `spec:specification/a2a.proto` "A set of output artifacts for a `Task`."
 
 All the states are one list in the definition: `spec:specification/a2a.proto` "enum TaskState {".
-The diagram in the Goal shows less. It adds `FAILED`, which nothing here reaches, and leaves out
-`SUBMITTED`, `REJECTED` and `AUTH_REQUIRED`. This agent creates each task as `SUBMITTED`,
+The diagram in the Goal leaves out three of them: `SUBMITTED`, `REJECTED` and `AUTH_REQUIRED`. It
+shows `FAILED`, though nothing in this lesson reaches it. This agent creates each task as `SUBMITTED`,
 except for `lab-work`, and moves it on before it replies, so your trace never shows that state.
 
 What the test agent does for `lab-` messages:
@@ -499,8 +505,8 @@ What the test agent does for `lab-` messages:
 
 Leave the first tap running. Open one more terminal at the repo root and start a second tap
 there, on port 9997, with an agent of its own. Type the `curl` commands in the second terminal.
-To repeat a call here, stop this second tap, start it again and go on from the wrong context: an
-extra call changes the frame number at the end.
+To repeat a call here, stop this second tap, start it again and go back to the section
+"The wrong context": an extra call changes the frame number at the end.
 
 <!-- run: background -->
 ```sh

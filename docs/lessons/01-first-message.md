@@ -349,7 +349,7 @@ creates a task for a new message (`tck:sut/a2a-python/sut_agent.py`
 and then sends a Message. The SDK refuses that:
 `sdk:server/agent_execution/active_task.py`
 "Received Message object in task mode. Use TaskStatusUpdateEvent".
-[Lesson 02](02-task-lifecycle.md) shows a real Message reply.
+[Lesson 02](02-task-lifecycle.md) comes back to the two kinds of reply.
 
 The failed call leaves a task behind. `ListTasks` asks the agent for its tasks; `grep` keeps
 each task's state and the `messageId` you sent.
