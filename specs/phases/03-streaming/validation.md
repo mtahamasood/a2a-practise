@@ -72,13 +72,20 @@ Seen to fail (each mutation applied by hand, then reverted):
 - C1 — `labagent/executor.py`: the future set before the wait for the save — `tests/test_executor.py::LabStreamTest::test_next_answers_after_the_step_is_saved`, `tests/test_executor.py::LabStreamTest::test_cancel_frees_a_waiting_next` — `628cd35`
 - C1 — `labagent/executor.py`: the `finally` left out — `tests/test_executor.py::LabStreamTest::test_cancel_frees_a_waiting_next`, `tests/test_executor.py::LabStreamTest::test_next_without_a_step_to_take_says_so` — `628cd35`
 - C1 — `labagent/executor.py`: `True` given in the `finally` — `tests/test_executor.py::LabStreamTest::test_cancel_frees_a_waiting_next`, `tests/test_executor.py::LabStreamTest::test_next_without_a_step_to_take_says_so` — `628cd35`
-- C2 — `labagent/executor.py`: the second piece sent without `append` — `tests/test_executor.py::LabStreamTest::test_dropped_stream_then_snapshot_then_new_events` — `628cd35`
+- C1 — `labagent/executor.py`: the last future set before the save of `COMPLETED`, or before the third piece is sent — `tests/test_executor.py::LabStreamTest::test_last_next_answers_after_the_end_is_saved` — `38cfb79`
+- C1 — `labagent/executor.py`: only the first task named moved; a task named twice moved twice — `tests/test_executor.py::LabStreamTest::test_next_moves_each_named_task_one_step` — `38cfb79`
+- C2 — `labagent/executor.py`: the third piece sent without `append` — `tests/test_executor.py::LabStreamTest::test_dropped_stream_then_snapshot_then_new_events` — `38cfb79`
 - C2 — `labagent/executor.py`: the third piece sent before the wait — `tests/test_executor.py::LabStreamTest::test_dropped_stream_then_snapshot_then_new_events` — `628cd35`
 - C3 — `labtap/show.py`: the sort left out — `tests/test_show.py::ByConnectionTest::test_two_interleavings_print_the_same`, `tests/test_show.py::ByConnectionTest::test_order_inside_a_connection_stays`, `tests/test_show.py::ByConnectionTest::test_diagram_names_each_connection` — `d4ed457`
 - C3 — `labtap/show.py`: sorted by connection and label — `tests/test_show.py::ByConnectionTest::test_two_interleavings_print_the_same`, `tests/test_show.py::ByConnectionTest::test_order_inside_a_connection_stays`, `tests/test_show.py::ByConnectionTest::test_diagram_names_each_connection` — `d4ed457`
 - C3 — `labtap/show.py`: always sorted — `tests/test_show.py::ByConnectionTest::test_plain_view_keeps_the_order_of_the_trace` — `d4ed457`
 - C3 — `labtap/show.py`: the connection's line left out — `tests/test_show.py::ByConnectionTest::test_diagram_names_each_connection` — `d4ed457`
+- C3 — `labtap/show.py`: connections sorted as text — `tests/test_show.py::ByConnectionTest::test_order_inside_a_connection_stays` — `38cfb79`
 - C4 — `labtap/schema.py`: every cut stream passed — `tests/test_schema.py::EnvelopeTest::test_other_cuts_are_faults` — `d4ed457`
 - C4 — `labtap/schema.py`: the unended event not looked at — `tests/test_schema.py::EnvelopeTest::test_stream_the_client_left_passes` — `d4ed457`
 - C5 — `tools/lessons.py`: every CR dropped — `tests/test_lessons.py::LessonsTest::test_carriage_return_at_a_line_end_is_not_compared` — `a6a1fb4`
 - C5 — `tools/lessons.py`: no CR dropped — `tests/test_lessons.py::LessonsTest::test_carriage_return_at_a_line_end_is_not_compared` — `a6a1fb4`
+- C6 — `labtap/schema.py`: D3's rule taken out — `tests/test_schema_e2e.py::RecordedStreamsTest::test_every_stream_passes_the_schema` — `404d4aa`
+- C7 — `docs/lessons/03-streaming.md`: the lesson trace's `labtap.schema` block removed — `tests/test_lessons.py::LessonsTest::test_lesson_03_shows_notes_check_schema_and_answers` — `61edb50`
+- C7 — `docs/lessons/03-streaming.md`: step 3 removed with its notes and question — `tests/test_lessons.py::LessonsTest::test_lesson_03_shows_every_step` — `61edb50`
+- C7 — `docs/walkthrough/03-streaming.md`: one note removed — `tests/test_lessons.py::LessonsTest::test_lesson_03_shows_notes_check_schema_and_answers` — `61edb50`
