@@ -184,18 +184,23 @@ without the notes passed G9's runner 10 times of 10, four of them with the CPU s
 *(run)*. **Check yourself** ends with `labtap.answers`.
 
 What the texts must get right:
+- SSE is how the JSON-RPC binding streams; gRPC has streams of its own (§10.7).
 - What makes a reply a stream is its header `Content-Type: text/event-stream` (§9.4.2). Each event here is
   one line that starts with `data:`, and an empty line ends it. The header is there before the first
   event, so a client looks at it to know how to read the reply. Steps 1 and 6 use
   `-w '\nHTTP %{http_code} %{content_type}\n'`: step 1 ends with `HTTP 200 text/event-stream;
   charset=utf-8`, step 6 with `HTTP 200 application/json` *(run)*.
-- Before Predict: `lab-stream` is a habit of this test agent. It sends one piece and then waits. Each
-  `lab-next` lets it make one more. It waits in the same way while a client still listens. A drop does
-  not pause a task, and a real agent does not wait for anyone to listen. That `lab-next` answers only
+- Before Predict: `lab-stream` is a habit of this test agent. It makes three pieces, waits before the
+  second and the third, and is `COMPLETED` after the third. Each `lab-next` lets it make one more. The
+  wait has nothing to do with the connection. *After step 3*, not before Predict: a drop does not pause
+  a task, and a real agent does not wait for anyone to listen. That `lab-next` answers only
   once its step is saved is a habit too.
 - A client looks for `streaming: true` on the card first.
 - What a client does when a stream ends: a task that has ended is done; one that waits for input needs an
-  answer; for any other, subscribe again.
+  answer, and one in `AUTH_REQUIRED` an authorization (phase 5); for any other, subscribe again. If the
+  task ended while the client was away, that gives `-32004`, and `GetTask` fetches the result.
+- The `: ping` comment after 15 s and the line `event: error` are this agent's way. `lastChunk` may be
+  missing: step 1's artifact is whole without it.
 - These events carry no `id:` line, so SSE's own way to resume (`Last-Event-ID`) has nothing to ask for.
 - A stream is **one** HTTP reply to one request. Each event is a whole JSON-RPC reply with that
   request's `id`.
@@ -229,7 +234,8 @@ Experiments, through a second tap (`--port 9997 --agent --trace runs/lesson-03-e
    interrupted state:
    `spec:docs/specification.md` "until the task reaches a terminal or interrupted state, at which point the stream closes".
    The section on JSON-RPC, §9.4.2, says nothing. The lesson cites both, says which binding §11.7 is
-   about, and says what this agent was seen to do.
+   about, and says what this agent was seen to do. It also cites the streaming guide, which names an
+   interrupted state too, and says that the guide is not the specification.
 3. **An error in the middle.** `tck-stream-artifact-chunked`: `SUBMITTED`, `WORKING`, then
    `event: error` with `-32006` *(run)*. HTTP said 200 long before. The text says that the test agent
    is at fault here (R21), and that a client must look for an `error` in every event.
