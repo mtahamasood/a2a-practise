@@ -112,17 +112,25 @@ def stream(url: str, method: str, params: dict[str, Any]) -> Iterator[Iterator[A
     """A stream's events, one by one as they come; leaving closes the connection.
 
     A request that is refused gets no stream: its one reply is then the one item.
+    A stream that is still read `LIMIT_S` after it opened fails the test.
     """
     post = _post(url, method, params)
     with urllib.request.urlopen(post, timeout=LIMIT_S) as reply:
         if reply.headers.get_content_type() != "text/event-stream":
             yield iter([json.load(reply)])
         else:
-            yield (
-                json.loads(line.removeprefix(b"data:"))
-                for line in reply
-                if line.startswith(b"data:")
-            )
+            yield _events(reply, method)
+
+
+def _events(reply: IO[bytes], method: str) -> Iterator[Any]:
+    # The socket's timeout bounds one read only, and the agent's keep-alive comments
+    # keep arriving: the deadline is what ends a wait for an event that never comes.
+    deadline = time.monotonic() + LIMIT_S
+    for line in reply:
+        if time.monotonic() > deadline:
+            raise AssertionError(f"{method}: no end of the stream in {LIMIT_S}s")
+        if line.startswith(b"data:"):
+            yield json.loads(line.removeprefix(b"data:"))
 
 
 def send_message(url: str, message_id: str, **fields: Any) -> Any:

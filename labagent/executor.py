@@ -98,7 +98,7 @@ class LabExecutor(AgentExecutor):
         """Lets each named stream take one step; true once a step is saved."""
         loop = asyncio.get_running_loop()
         steps: list[asyncio.Future[bool]] = []
-        for task_id in task_ids:
+        for task_id in dict.fromkeys(task_ids):  # once, if named twice
             if (queue := self.waiting.get(task_id)) is not None:
                 steps.append(loop.create_future())
                 queue.put_nowait(steps[-1])
@@ -150,7 +150,9 @@ class LabExecutor(AgentExecutor):
             )
             _finish(step, True)
         finally:
-            # A cancel ends here too: nobody who still waits gets a step.
+            # A cancel ends here too: nobody who still waits gets a step. After a
+            # cancel the answer does not tell whether the piece was saved (`GetTask`
+            # does): it may be on its way to the store.
             del self.waiting[task_id]
             if step is not None:
                 _finish(step, False)

@@ -337,6 +337,33 @@ class LabStreamTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await soon(self.next_step("lab-next-2", task_id)), STEP)
         self.assertEqual(len([event async for event in events]), 3)
 
+    async def test_last_next_answers_after_the_end_is_saved(self) -> None:
+        store = HeldStore(
+            lambda task: task.status.state == TaskState.TASK_STATE_COMPLETED
+        )
+        self.use(store)
+        task_id, events = await self.start()
+        self.assertEqual(await soon(self.next_step("lab-next-1", task_id)), STEP)
+        answer = self.next_step("lab-next-2", task_id)
+        await soon(store.held.wait())
+        await turns()
+        self.assertFalse(answer.done(), "lab-next answered before the save")
+        store.release.set()
+        self.assertEqual(await soon(answer), STEP)
+        self.assertEqual(len([event async for event in events]), 3)
+
+    async def test_next_moves_each_named_task_one_step(self) -> None:
+        self.use(LabStore())
+        one, _ = await self.start()
+        other, _ = await self.start()
+        answer = self.next_step("lab-next-1", one, one, other)
+        self.assertEqual(await soon(answer), STEP)
+        await turns()
+        for task_id in (one, other):
+            task = await self.get(task_id)
+            self.assertEqual([p.text for p in task.artifacts[0].parts], PIECES[:2])
+            self.assertEqual(task.status.state, TaskState.TASK_STATE_WORKING)
+
     async def test_next_without_a_step_to_take_says_so(self) -> None:
         store = HeldStore(has_two_parts)
         self.use(store)

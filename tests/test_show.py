@@ -360,7 +360,7 @@ def piece() -> bytes:
 
 
 def two_connections(order: str) -> Made:
-    """A stream on connection 1 and two calls on connection 3. Each letter of `order`
+    """A stream on connection 2 and two calls on connection 10. Each letter of `order`
     takes the next record of one of them: `s` of the stream, `c` of the calls.
     """
     asked = rpc("SendMessage", VERSION)
@@ -379,7 +379,7 @@ def two_connections(order: str) -> Made:
             ("agent", reply(ERROR)),
         ],
     }
-    conns = {"s": 1, "c": 3}
+    conns = {"s": 2, "c": 10}
     made = Made()
     taken = {key: iter(value) for key, value in records.items()}
     for key in order:
@@ -443,15 +443,15 @@ class ByConnectionTest(unittest.TestCase):
                 out = self.shown(two_connections(order), "--by-connection")
                 self.assertEqual(
                     [row[1:] for row in rows(out)],
-                    [(label, 1) for label in OF_THE_STREAM]
-                    + [(label, 3) for label in OF_THE_CALLS],
+                    [(label, 2) for label in OF_THE_STREAM]
+                    + [(label, 10) for label in OF_THE_CALLS],
                 )
 
     def test_diagram_names_each_connection(self) -> None:
         out = self.shown(two_connections(ONE), "--by-connection", "--mermaid")
         arrows = {True: "Client->>Agent", False: "Agent->>Client"}
         expected = ["sequenceDiagram"]
-        for conn, labels in ((1, OF_THE_STREAM), (3, OF_THE_CALLS)):
+        for conn, labels in ((2, OF_THE_STREAM), (10, OF_THE_CALLS)):
             expected.append(f"    Note over Client,Agent: connection {conn}")
             expected += [
                 f"    {arrows[' request' in label]}: {label}" for label in labels
@@ -465,7 +465,7 @@ class ByConnectionTest(unittest.TestCase):
             [row[1:] for row in rows(out)],
             [(frame.label, frame.conn) for frame in made.frames()],
         )
-        self.assertEqual(rows(out)[0][1:], (LABELS[2], 3))
+        self.assertEqual(rows(out)[0][1:], (LABELS[2], 10))
         diagram = self.shown(made, "--mermaid")
         self.assertNotIn("Note over", diagram)
         self.assertEqual(
