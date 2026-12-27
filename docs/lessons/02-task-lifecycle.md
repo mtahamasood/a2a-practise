@@ -70,7 +70,7 @@ that it got twice: `spec:docs/specification.md` "Agents may utilize the messageI
 It does not choose what an agent does.
 
 To repeat a step, or after a mistake, stop the tap, start it again and go on from step 1. An extra
-call shifts the numbered notes and the answers.
+call shifts the numbered notes, and may change an answer.
 
 ### Step 1: a first message
 

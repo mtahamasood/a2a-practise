@@ -203,6 +203,24 @@ class LessonsTest(unittest.TestCase):
         without = [label for label, key in zip(labels, keys, strict=True) if not key]
         self.assertEqual((len(keys), without), (27, []))
         self.assertEqual(set(found) - set(keys), set())
+        answers = ROOT / "docs/lessons/03-streaming.answers.json"
+        self.assertEqual(
+            [entry["id"] for entry in json.loads(answers.read_text("utf-8"))],
+            [
+                *("predict-first", "predict-leave", "predict-missed"),
+                *("predict-parts", "predict-again", "check-finished", "check-whole"),
+            ],
+        )
+        # The three experiments, at their own tap.
+        self.assertEqual(
+            [
+                name
+                for block in lesson.blocks
+                if "http://127.0.0.1:9997/" in block.script
+                for name in re.findall(r'"messageId":"([^"]+)"', block.script)
+            ],
+            ["lab-message-1", "lab-ask-1", "tck-stream-artifact-chunked-1"],
+        )
 
     def test_lesson_03_shows_every_step(self) -> None:
         """D5's six steps are sent, and the diagram, which G9 ties to a real run, shows

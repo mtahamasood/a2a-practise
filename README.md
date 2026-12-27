@@ -20,7 +20,7 @@ between a client and the agent, and a viewer for what was recorded.
 Phase 2 added [lesson 02](docs/lessons/02-task-lifecycle.md), which takes tasks through their
 states, from the first message to the end, and a check of every recorded frame against the
 protocol's own definition. Phase 3, streaming, is not closed yet. It adds
-[lesson 03](docs/lessons/03-streaming.md). *Next* is phase 3b, push notifications. The plan is in
+[lesson 03](docs/lessons/03-streaming.md). Phase 3b, push notifications, comes next. The plan is in
 [`specs/roadmap.md`](specs/roadmap.md).
 
 ## Setup

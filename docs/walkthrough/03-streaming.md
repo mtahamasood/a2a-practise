@@ -115,7 +115,8 @@ The agent closed the reply, because the task ended.
 ## SendMessage request A2A-Version=1.0 #2
 
 The second `lab-next` of step 4. You sent it after the snapshot had come. It stands below the
-pieces it let go, because this view keeps each connection together.
+piece it let go, because this view keeps each connection together.
+Inside one stream the order is fixed; between two it is not.
 `spec:docs/specification.md` "All implementations MUST deliver events in the order they were generated."
 
 ## SendMessage reply message #2

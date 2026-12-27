@@ -14,7 +14,7 @@
   {
     "id": "predict-missed",
     "question": "A piece is made in step 3, while nobody listens. In step 4, is it lost, sent again as an event, or part of the snapshot?",
-    "answer": "Part of the snapshot. It is the second part of the artifact in the task that the new stream starts with. No event is sent again.",
+    "answer": "Part of the snapshot. The piece 'is the ' is the second part of the artifact in the task that the new stream starts with. No event is sent again.",
     "evidence": {"label": "SubscribeToTask event task TASK_STATE_WORKING", "at": "/result/task/artifacts/0/parts/1/text", "value": "is the "}
   },
   {
@@ -31,14 +31,14 @@
   },
   {
     "id": "check-finished",
-    "question": "Which event said that the artifact was finished?",
-    "answer": "The artifactUpdate with the third piece, which has lastChunk true. It did not say that the task had ended: the statusUpdate after it did.",
-    "evidence": {"label": "SubscribeToTask event artifactUpdate", "at": "/result/artifactUpdate/lastChunk", "value": true}
+    "question": "A client stops reading step 4's stream at the event that says the artifact is finished. Does it know that the task is completed?",
+    "answer": "No. The artifactUpdate with lastChunk true ends the artifact, not the task. Only the statusUpdate after it says COMPLETED.",
+    "evidence": {"label": "SubscribeToTask event statusUpdate TASK_STATE_COMPLETED", "at": "/result/statusUpdate/status/state", "value": "TASK_STATE_COMPLETED"}
   },
   {
     "id": "check-whole",
     "question": "A client has only step 4's stream. How does it get the whole text?",
     "answer": "It takes the parts of the artifact in the first event, the task, then adds the part of the artifactUpdate that has append, and joins the text of the parts in order.",
-    "evidence": {"label": "SubscribeToTask event task TASK_STATE_WORKING", "at": "/result/task/artifacts/0/parts/0/text", "value": "Paris "}
+    "evidence": {"label": "SubscribeToTask event task TASK_STATE_WORKING", "at": "/result/task/artifacts/0/parts", "value": [{"text": "Paris "}, {"text": "is the "}]}
   }
 ]

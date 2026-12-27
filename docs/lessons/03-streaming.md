@@ -9,16 +9,20 @@ what they meant there.
 In lessons 01 and 02 each request got one JSON reply. Some work takes long, or makes its result piece
 by piece. A *stream* is one HTTP reply that the server keeps open and writes to bit by bit. An *event*
 is one of those bits: here, one piece of JSON. A *snapshot* is a copy of the whole task as it is at
-one moment. A2A sends a stream in the form called *Server-Sent Events* (SSE).
+one moment.
+
+Over JSON-RPC, which you use here, A2A sends a stream in the form called *Server-Sent Events* (SSE).
+Over gRPC, another way of carrying A2A, it uses gRPC's own streams:
+`spec:docs/specification.md` "gRPC streaming uses server streaming RPCs for real-time updates."
 
 Two methods have a stream as their reply. `SendStreamingMessage` sends a message, as `SendMessage`
 does, and asks for a stream. `SubscribeToTask` asks for a stream of a task that exists.
 
 `lab-stream` is a habit of this test agent: a message whose `messageId` starts with it makes the agent
-send one piece of an artifact and then wait. Each `lab-next` message lets it make one more piece. It
-waits in the same way while a client still listens. A drop does not pause a task, and a real agent does
-not wait for anyone to listen. It is also a habit of this agent that `lab-next` answers only once its
-step is saved.
+build an artifact in three pieces. It waits before the second piece and before the third, and each
+`lab-next` message lets it make one more. After the third piece the task is completed. The agent waits
+in the same way while a client still listens, so its wait has nothing to do with the connection. It is
+also a habit of this agent that `lab-next` answers only once its step is saved.
 
 ## Predict
 
@@ -65,7 +69,7 @@ Every request has the header `A2A-Version: 1.0`. For a stream, `curl` also gets 
 to print each thing as it comes and to keep nothing back.
 
 To repeat a step, or after a mistake, stop the tap, start it again and go on from step 1. An extra
-call shifts the numbered notes and the answers.
+call shifts the numbered notes.
 
 ### Step 1: a stream from start to end
 
@@ -120,8 +124,10 @@ The next block prints lines up to the first `artifactUpdate`, and then ends `cur
 `<(exec curl …)` runs `curl` on the side and gives its output to `sed` to read. `kill $!` ends that
 `curl`, and `wait` waits until it has gone.
 
-Pressing Ctrl-C by hand does the same as this block. But a stream that stays open for 15 s gets one
-more frame in the trace, which shifts the numbered notes.
+Pressing Ctrl-C by hand does the same as this block. But this agent writes an empty comment, a line
+that starts with `: ping`, after 15 s without an event. In SSE a line that starts with `:` is a
+comment: it is no event, and a client skips it. The trace gets one more frame for it, which the viewer
+labels `event no data`, and that shifts the numbered notes.
 
 <!-- run -->
 ```sh
@@ -177,7 +183,7 @@ HTTP 200
 ```
 
 The answer is a Message, with no task of its own. The task of step 2 went on, although no client
-listens to it.
+listens to it. A drop does not pause a task, and a real agent does not wait for anyone to listen.
 
 ### Step 4: come back
 
@@ -188,7 +194,7 @@ This block has three parts.
 3. `cat` prints the rest of the stream.
 
 If you left step 3 out, this block does not come back, because the agent waits for one more message.
-Press Ctrl-C, start the tap again, and go on from step 1.
+After 15 s you see the `: ping` comment of step 2. Press Ctrl-C, start the tap again, and go on from step 1.
 
 <!-- run -->
 ```sh
@@ -222,6 +228,8 @@ The stream began with the snapshot:
 `spec:docs/specification.md` "MUST return a `Task` object as the first event in the stream".
 After a drop **nothing is sent again**. The snapshot is the task as it is now, so an artifact that grew
 meanwhile is whole in it. Then come only the events for what happens from now on.
+If the task had ended while you were away, `SubscribeToTask` would return the error of step 6 instead,
+`-32004`, and `GetTask` would give you the task with its whole result.
 
 A status *message* is the note that can travel with a change of state. One that was sent while you
 were away may be lost:
@@ -230,11 +238,14 @@ were away may be lost:
 `append` adds *parts* to the artifact with that `artifactId`:
 `spec:specification/a2a.proto` "If true, the content of this artifact should be appended to a previously".
 The client gets three parts and joins the text itself. `lastChunk` ends the artifact, not the task:
-the task ended with the event after it.
+the task ended with the event after it. Do not wait for `lastChunk`: the artifact of step 1 was
+complete without it. The end of the task is the sure sign.
 
 `SubscribeToTask` takes any task that has not ended:
 `spec:docs/specification.md` "can be used with any task that is not in a terminal state".
-A task may have more than one stream at a time. Each gets the same events:
+An agent may serve more than one stream of a task at a time:
+`spec:docs/specification.md` "An agent MAY serve multiple concurrent streams".
+From the moment it opens, each gets the same events as the others:
 `spec:docs/specification.md` "Each stream MUST receive the same events in the same order".
 Leaving one does not touch the others:
 `spec:docs/specification.md` "Closing one stream MUST NOT affect other active streams for the same task".
@@ -295,7 +306,13 @@ A stream can end for more than one reason, so a client looks at the task's last 
 | --- | --- |
 | has ended (`COMPLETED`, `FAILED`, `CANCELED`, `REJECTED`) | nothing more: it is done |
 | waits for input | answers it |
-| is in any other state | subscribes again |
+| waits for authentication (`AUTH_REQUIRED`) | provides it |
+| is in any other state | subscribes again; if that returns `-32004`, the task has ended, and `GetTask` fetches the result |
+
+After a drop, the last state that you saw may be old. That is why the last row ends with `GetTask`.
+
+No lesson so far shows `AUTH_REQUIRED`. A later part of this lab (phase 5) does:
+`spec:specification/a2a.proto` "Indicates that authentication is required to proceed. This is an interrupted state."
 
 This agent ends the stream of a `SendStreamingMessage` when its work on that message is done, also
 when the task then only waits. Experiment 2 shows it. That says nothing about a stream from
@@ -410,7 +427,8 @@ The notes file has a note for each frame, numbered as in this view.
       `spec:docs/specification.md` "The stream MUST terminate when the task reaches a terminal state"
  22  … ms  client  SendMessage request A2A-Version=1.0                               222 B  conn 4
       The second `lab-next` of step 4. You sent it after the snapshot had come. It stands below the
-      pieces it let go, because this view keeps each connection together.
+      piece it let go, because this view keeps each connection together.
+      Inside one stream the order is fixed; between two it is not.
       `spec:docs/specification.md` "All implementations MUST deliver events in the order they were generated."
  23  … ms  agent   SendMessage reply message                                         208 B  conn 4
       The answer to `lab-next-2`. Your terminal did not show it, but the tap kept it.
@@ -575,8 +593,10 @@ the same way in every place. The section on streaming messages names only the fo
 The section on the HTTP+JSON binding (11.7), another way of carrying A2A than the JSON-RPC that you
 use here, also names an *interrupted* state:
 `spec:docs/specification.md` "until the task reaches a terminal or interrupted state, at which point the stream closes".
-The section on JSON-RPC (9.4.2) says nothing about when a stream closes. This agent was seen to close
-it.
+The section on JSON-RPC (9.4.2) says nothing about when a stream closes. The guide to streaming, which
+is not the specification, says the same as 11.7:
+`spec:docs/topics/streaming-and-async.md` "When a task reaches a terminal or interrupted state".
+This agent was seen to close it.
 
 ### An error in the middle
 
@@ -601,19 +621,21 @@ data: {"error": {"code": -32006, …}, "id": 3, "jsonrpc": "2.0"}
 HTTP 200 text/event-stream; charset=utf-8
 ```
 
-The third event is an error, `-32006`:
+The line `event: error` gives the event a name, which is part of SSE. This agent adds it, and A2A does
+not ask for it, so a client looks into the JSON. The third event is an error, `-32006`:
 `spec:docs/specification.md` "| `InvalidAgentResponseError` | `-32006` |".
 HTTP said 200 long before, when the stream began, and it cannot take that back. So a client must look
 for an `error` in every event.
 
 The test agent is at fault here. Its *first* piece of the artifact has `append`, with no earlier
-piece to add it to: `tck:sut/a2a-python/sut_agent.py` "if message_id.startswith('tck-stream-artifact-chunked'):".
+piece to add it to: `tck:sut/a2a-python/sut_agent.py` ")], append=True)".
 
 Press Ctrl-C in the terminal of this second tap.
 
 ## Check yourself
 
-- **check-finished**: Which event said that the artifact was finished?
+- **check-finished**: A client stops reading step 4's stream at the event that says the artifact is
+  finished. Does it know that the task is completed?
 - **check-whole**: A client has only step 4's stream. How does it get the whole text?
 
 This command prints each question of the lesson, its answer, and the value in your own trace, as in
