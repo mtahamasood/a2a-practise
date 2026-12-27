@@ -41,7 +41,7 @@ Faults and habits of the agent, recorded here:
 | `messageId` starts with | what it does |
 | --- | --- |
 | `lab-stream` | task (if there is none yet), `WORKING`, then one artifact in three pieces, then `COMPLETED`; it waits before the second and before the third piece |
-| `lab-next` | lets each `lab-stream` task named in `referenceTaskIds` take one step, and answers with a Message once that step is saved |
+| `lab-next` | lets each `lab-stream` task named in `referenceTaskIds` take one step, also if it is named twice, and answers with a Message once that step is saved |
 
 - **The pieces.** One `artifactId`, `answer`, and three parts: `"Paris "`, `"is the "`, `"capital."`.
   The first is sent without `append`, the others with `append: true`, the last also with
@@ -66,7 +66,8 @@ Faults and habits of the agent, recorded here:
   before *(run)*.
 - **The end.** A `finally` removes the queue and gives `False` to the future in hand, if it has no result
   yet, and to every future left in the queue. A cancel therefore frees a `lab-next` at once, also while
-  a save is held *(run)*.
+  a save is held *(run)*. After a cancel the answer does not tell whether the piece was saved: a cancel
+  that comes too late leaves a `COMPLETED` task with three parts *(run)*.
 - **The answer** is a Message with no `taskId`, as `lab-message`'s. It says `One step further.` if a
   future came back `True`, and otherwise `No task here waits for a step.` Of three sent at once, with
   two steps left, two say the first and one the second *(run)*.
