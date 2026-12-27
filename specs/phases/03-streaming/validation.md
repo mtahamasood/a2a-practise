@@ -89,3 +89,4 @@ Seen to fail (each mutation applied by hand, then reverted):
 - C7 — `docs/lessons/03-streaming.md`: the lesson trace's `labtap.schema` block removed — `tests/test_lessons.py::LessonsTest::test_lesson_03_shows_notes_check_schema_and_answers` — `61edb50`
 - C7 — `docs/lessons/03-streaming.md`: step 3 removed with its notes and question — `tests/test_lessons.py::LessonsTest::test_lesson_03_shows_every_step` — `61edb50`
 - C7 — `docs/walkthrough/03-streaming.md`: one note removed — `tests/test_lessons.py::LessonsTest::test_lesson_03_shows_notes_check_schema_and_answers` — `61edb50`
+- C7 — `docs/lessons/03-streaming.md`: one question removed, from the answers file too — `tests/test_lessons.py::LessonsTest::test_lesson_03_shows_notes_check_schema_and_answers` — `4272e6f`

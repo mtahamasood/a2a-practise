@@ -197,7 +197,7 @@ What the texts must get right:
   once its step is saved is a habit too.
 - A client looks for `streaming: true` on the card first.
 - What a client does when a stream ends: a task that has ended is done; one that waits for input needs an
-  answer, and one in `AUTH_REQUIRED` an authorization (phase 5); for any other, subscribe again. If the
+  answer, and one in `AUTH_REQUIRED` authentication (phase 5); for any other, subscribe again. If the
   task ended while the client was away, that gives `-32004`, and `GetTask` fetches the result.
 - The `: ping` comment after 15 s and the line `event: error` are this agent's way. `lastChunk` may be
   missing: step 1's artifact is whole without it.
