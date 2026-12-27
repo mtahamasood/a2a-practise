@@ -1,0 +1,44 @@
+[
+  {
+    "id": "predict-first",
+    "question": "What is the first event of step 1's stream?",
+    "answer": "The task itself, in the state SUBMITTED. The changes to it come after it.",
+    "evidence": {"label": "SendStreamingMessage event task TASK_STATE_SUBMITTED", "at": "/result/task/status/state", "value": "TASK_STATE_SUBMITTED"}
+  },
+  {
+    "id": "predict-leave",
+    "question": "The client leaves in step 2. Does that cancel the task?",
+    "answer": "No. A client that leaves does not stop the task. When you come back in step 4, it is still WORKING.",
+    "evidence": {"label": "SubscribeToTask event task TASK_STATE_WORKING", "at": "/result/task/status/state", "value": "TASK_STATE_WORKING"}
+  },
+  {
+    "id": "predict-missed",
+    "question": "A piece is made in step 3, while nobody listens. In step 4, is it lost, sent again as an event, or part of the snapshot?",
+    "answer": "Part of the snapshot. It is the second part of the artifact in the task that the new stream starts with. No event is sent again.",
+    "evidence": {"label": "SubscribeToTask event task TASK_STATE_WORKING", "at": "/result/task/artifacts/0/parts/1/text", "value": "is the "}
+  },
+  {
+    "id": "predict-parts",
+    "question": "How many artifacts, and how many parts, does step 5 show?",
+    "answer": "One artifact with three parts. Each piece added a part to the same artifact.",
+    "evidence": {"label": "GetTask reply task TASK_STATE_COMPLETED", "at": "/result/artifacts", "value": [{"artifactId": "answer", "parts": [{"text": "Paris "}, {"text": "is the "}, {"text": "capital."}]}]}
+  },
+  {
+    "id": "predict-again",
+    "question": "What does step 6 return?",
+    "answer": "Error -32004, UnsupportedOperationError, as plain JSON. A task that has ended has no stream.",
+    "evidence": {"label": "SubscribeToTask reply error -32004", "at": "/error/code", "value": -32004}
+  },
+  {
+    "id": "check-finished",
+    "question": "Which event said that the artifact was finished?",
+    "answer": "The artifactUpdate with the third piece, which has lastChunk true. It did not say that the task had ended: the statusUpdate after it did.",
+    "evidence": {"label": "SubscribeToTask event artifactUpdate", "at": "/result/artifactUpdate/lastChunk", "value": true}
+  },
+  {
+    "id": "check-whole",
+    "question": "A client has only step 4's stream. How does it get the whole text?",
+    "answer": "It takes the parts of the artifact in the first event, the task, then adds the part of the artifactUpdate that has append, and joins the text of the parts in order.",
+    "evidence": {"label": "SubscribeToTask event task TASK_STATE_WORKING", "at": "/result/task/artifacts/0/parts/0/text", "value": "Paris "}
+  }
+]

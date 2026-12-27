@@ -32,7 +32,8 @@ rule first needs it, together with a test that shows it failing.
   file that holds its fragment exactly once (R28).
 - **G9** lesson blocks run as written: every `run` block of every lesson prints what the lesson says
   (R28). It uses ports 9996-9998 and replaces `runs/lesson-01.jsonl`, `runs/lesson-01-bypass.jsonl`,
-  `runs/lesson-02.jsonl` and `runs/lesson-02-experiments.jsonl`.
+  `runs/lesson-02.jsonl`, `runs/lesson-02-experiments.jsonl`, `runs/lesson-03.jsonl` and
+  `runs/lesson-03-experiments.jsonl`.
 - The frame schema check (`labtap.schema`, phase 2) is no gate of its own: it runs in G4 over a
   recording of every behaviour, and in G9 as a block of lesson 02 (R35).
 

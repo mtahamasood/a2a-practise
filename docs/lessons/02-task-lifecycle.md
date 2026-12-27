@@ -693,4 +693,7 @@ predict-message: …
 
 Now press Ctrl-C in the first terminal to stop the tap. Do this before you run `scripts/gate.sh`:
 the gate runs the lessons, needs ports 9996-9998, and replaces `runs/lesson-01.jsonl`,
-`runs/lesson-01-bypass.jsonl`, `runs/lesson-02.jsonl` and `runs/lesson-02-experiments.jsonl`.
+`runs/lesson-01-bypass.jsonl`, `runs/lesson-02.jsonl`, `runs/lesson-02-experiments.jsonl`,
+`runs/lesson-03.jsonl` and `runs/lesson-03-experiments.jsonl`.
+
+Next: [lesson 03](03-streaming.md), where a task's changes reach you as they happen.

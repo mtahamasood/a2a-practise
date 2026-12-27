@@ -5,6 +5,7 @@ The lessons here are made up, each in its own temporary directory. No port is us
 
 import json
 import os
+import re
 import selectors
 import shlex
 import signal
@@ -14,6 +15,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from labtap.frames import Frame
+from labtap.show import note_keys, read_notes
 from tools.lessons import ROOT, check, parse
 
 # The longest any one wait may take before the test fails.
@@ -152,6 +155,135 @@ class LessonsTest(unittest.TestCase):
                 "SendMessage reply error -32004",
             ],
         )
+
+    def test_lesson_03_shows_notes_check_schema_and_answers(self) -> None:
+        for name in (
+            "lessons/03-streaming.answers.json",
+            "walkthrough/03-streaming.md",
+        ):
+            self.assertTrue((ROOT / "docs" / name).is_file(), name)
+        lesson = parse((ROOT / "docs/lessons/03-streaming.md").read_text("utf-8"))
+        self.assertEqual(lesson.problems, [])
+        notes = "show --by-connection --notes docs/walkthrough/03-streaming.md"
+        for command in (
+            f"{notes} runs/lesson-03.jsonl",
+            "show --by-connection --mermaid runs/lesson-03.jsonl",
+            "show runs/lesson-03.jsonl | tail -n 10",
+            "check runs/lesson-03.jsonl",
+            "schema runs/lesson-03.jsonl",
+            "answers docs/lessons/03-streaming.answers.json runs/lesson-03.jsonl",
+        ):
+            wanted = f"labtap.{command}\n"
+            self.assertTrue(
+                any(wanted in block.script for block in lesson.blocks),
+                f"no run block holds {wanted}",
+            )
+        # Every frame of the lesson has a note; G9 ties this line to a real run.
+        last = "frames: 27; without a note: 0; notes not used: none"
+        ends = [
+            (block.expect or [""])[-1]
+            for block in lesson.blocks
+            if "show --by-connection --notes " in block.script
+        ]
+        self.assertEqual(ends, [last])
+        # And the walkthrough has one for each frame of the diagram, and no other.
+        walkthrough = ROOT / "docs/walkthrough/03-streaming.md"
+        found, twice = read_notes(walkthrough.read_text("utf-8"))
+        self.assertEqual(twice, [])
+        labels = [
+            line.partition(": ")[2]
+            for block in lesson.blocks
+            if "show --by-connection --mermaid " in block.script
+            for line in block.expect or []
+            if "->>" in line
+        ]
+        keys = note_keys(
+            [Frame(0, 0.0, 0, "client", label, "event") for label in labels], found
+        )
+        without = [label for label, key in zip(labels, keys, strict=True) if not key]
+        self.assertEqual((len(keys), without), (27, []))
+        self.assertEqual(set(found) - set(keys), set())
+
+    def test_lesson_03_shows_every_step(self) -> None:
+        """D5's six steps are sent, and the diagram, which G9 ties to a real run, shows
+        their frames under their connections.
+        """
+        lesson = parse((ROOT / "docs/lessons/03-streaming.md").read_text("utf-8"))
+        sent = [
+            name
+            for block in lesson.blocks
+            if "http://127.0.0.1:9998/" in block.script
+            for name in re.findall(r'"(?:method|messageId)":"([^"]+)"', block.script)
+        ]
+        self.assertEqual(
+            sent,
+            [
+                *("SendStreamingMessage", "tck-stream-artifact-text-1"),
+                *("SendStreamingMessage", "lab-stream-1"),
+                *("SendMessage", "lab-next-1"),
+                *("SubscribeToTask", "SendMessage", "lab-next-2"),
+                "GetTask",
+                "SubscribeToTask",
+            ],
+        )
+        command = "labtap.show --by-connection --mermaid runs/lesson-03.jsonl\n"
+        arrows = [
+            line.strip()
+            for block in lesson.blocks
+            if command in block.script
+            for line in block.expect or []
+        ]
+        out, back = "Client->>Agent: ", "Agent->>Client: "
+        send = "SendStreamingMessage"
+        sub = "SubscribeToTask"
+        expected = ["sequenceDiagram"]
+        for conn, frames in enumerate(
+            (
+                (
+                    f"{out}{send} request A2A-Version=1.0",
+                    f"{back}{send} stream start",
+                    f"{back}{send} event task TASK_STATE_SUBMITTED",
+                    f"{back}{send} event statusUpdate TASK_STATE_WORKING",
+                    f"{back}{send} event artifactUpdate",
+                    f"{back}{send} event statusUpdate TASK_STATE_COMPLETED",
+                    f"{back}{send} stream end",
+                ),
+                (
+                    f"{out}{send} request A2A-Version=1.0",
+                    f"{back}{send} stream start",
+                    f"{back}{send} event task TASK_STATE_SUBMITTED",
+                    f"{back}{send} event statusUpdate TASK_STATE_WORKING",
+                    f"{back}{send} event artifactUpdate",
+                    f"{back}{send} stream cut by client",
+                ),
+                (
+                    f"{out}SendMessage request A2A-Version=1.0",
+                    f"{back}SendMessage reply message",
+                ),
+                (
+                    f"{out}{sub} request A2A-Version=1.0",
+                    f"{back}{sub} stream start",
+                    f"{back}{sub} event task TASK_STATE_WORKING",
+                    f"{back}{sub} event artifactUpdate",
+                    f"{back}{sub} event statusUpdate TASK_STATE_COMPLETED",
+                    f"{back}{sub} stream end",
+                ),
+                (
+                    f"{out}SendMessage request A2A-Version=1.0",
+                    f"{back}SendMessage reply message",
+                ),
+                (
+                    f"{out}GetTask request A2A-Version=1.0",
+                    f"{back}GetTask reply task TASK_STATE_COMPLETED",
+                ),
+                (
+                    f"{out}{sub} request A2A-Version=1.0",
+                    f"{back}{sub} reply error -32004",
+                ),
+            )
+        ):
+            expected += [f"Note over Client,Agent: connection {conn}", *frames]
+        self.assertEqual(arrows, expected)
 
     def test_wrong_or_extra_output_fails(self) -> None:
         script = "printf 'one\\ntwo (3 ms)\\nthree\\n'; echo noise >&2; ls serve.py"

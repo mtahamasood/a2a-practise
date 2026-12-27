@@ -19,8 +19,8 @@ between a client and the agent, and a viewer for what was recorded.
 
 Phase 2 added [lesson 02](docs/lessons/02-task-lifecycle.md), which takes tasks through their
 states, from the first message to the end, and a check of every recorded frame against the
-protocol's own definition. Phase 3, streaming, is in progress; push
-notifications follow in phase 3b. The plan is in
+protocol's own definition. Phase 3, streaming, is not closed yet. It adds
+[lesson 03](docs/lessons/03-streaming.md). *Next* is phase 3b, push notifications. The plan is in
 [`specs/roadmap.md`](specs/roadmap.md).
 
 ## Setup
@@ -50,6 +50,9 @@ starts the tap, and the tap starts the agent.
 Then take [lesson 02](docs/lessons/02-task-lifecycle.md). You send messages that leave a task
 waiting, working or completed, and you ask about tasks, list them and cancel one.
 
+Then take [lesson 03](docs/lessons/03-streaming.md). You get a task's changes as a stream, drop the
+connection on purpose, and subscribe to the task again.
+
 ## Start the reference agent
 
 The reference agent is a scripted test agent with no AI model. The start of a message's
@@ -78,8 +81,9 @@ The gates are the checks of this repo. Before you run them:
 - Ports 9996, 9997 and 9998 must be free.
 - If a tap from a lesson is still running, stop it with Ctrl-C.
 - Copy a lesson's trace elsewhere if you want to keep it. The gate replaces
-  `runs/lesson-01.jsonl`, `runs/lesson-01-bypass.jsonl`, `runs/lesson-02.jsonl` and
-  `runs/lesson-02-experiments.jsonl`.
+  `runs/lesson-01.jsonl`, `runs/lesson-01-bypass.jsonl`, `runs/lesson-02.jsonl`,
+  `runs/lesson-02-experiments.jsonl`, `runs/lesson-03.jsonl` and
+  `runs/lesson-03-experiments.jsonl`.
 
 ```sh
 scripts/gate.sh
