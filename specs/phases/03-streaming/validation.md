@@ -97,6 +97,8 @@ CI:
 - Green on `phase-03-spec` at `e12dace`, after build step 2: run 52028294263.
 - Green on `phase-03-spec` at `61edb50`, the first run with lesson 03: run 52029516172.
 - Green on `phase-03-spec` at `00b88a0`, after all reviews' fixes: run 52030513958.
+- Green on `phase-03-spec` at `0f15cde`: run 52031097070.
+- Green on `main` at `0f15cde`, the commit that closes the phase: run 52031299379.
 
 M1, size and cost: about 1,850 lines added since phase 2: 186 of code, 785 of tests and about 880 of lesson
 text and README, against an estimate of 1,500 (R37). The lesson text and the tests came out larger.
