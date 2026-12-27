@@ -216,7 +216,9 @@ What the texts must get right:
 - `SubscribeToTask` takes any task that has not ended, and a task may have more than one stream. Each
   gets the same events (`spec:docs/specification.md` "Each stream MUST receive the same events in the same order"),
   and leaving one does not touch the others. The events are the same; the moment at which each stream
-  ends need not be.
+  ends need not be. A subscriber's stream stays open on this agent while the task waits.
+- A client puts the snapshot in place of what it has. It does not send its first message again: that starts
+  a second task.
 - `append` adds *parts* to the artifact with that `artifactId`. The client gets three parts and joins
   the text itself. `lastChunk` ends the artifact, not the task.
 - `lab-next` is a habit of this test agent. In A2A, `referenceTaskIds` only names tasks for context,
@@ -251,8 +253,8 @@ are where the learner sees one reply stay open. In `docs/lessons/03-streaming.an
 3. a piece is made in step 3, while nobody listens; is it lost, sent again as an event, or in the
 snapshot (evidence: `/result/task/artifacts/0/parts/1/text` in `SubscribeToTask event task
 TASK_STATE_WORKING`); 4. how many artifacts and parts does step 5 show; 5. what does step 6 return.
-**Check yourself** asks which event said that the artifact was finished, and how a client that has only
-step 4's stream gets the whole text.
+**Check yourself** asks whether a client that stops at the event that finished the artifact knows that the
+task is completed, and how a client that has only step 4's stream gets the whole text.
 
 `README.md`, `tech-stack.md` (G9) and the ends of lessons 01 and 02 also name `runs/lesson-03.jsonl` and
 `runs/lesson-03-experiments.jsonl`, and lesson 02 ends by pointing at lesson 03.

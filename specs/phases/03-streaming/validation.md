@@ -64,7 +64,7 @@ cited run's commit does not say `- Status: closed`.
 
 ## Result
 
-- Status: open
+- Status: closed
 
 Seen to fail (each mutation applied by hand, then reverted):
 
@@ -90,3 +90,39 @@ Seen to fail (each mutation applied by hand, then reverted):
 - C7 — `docs/lessons/03-streaming.md`: step 3 removed with its notes and question — `tests/test_lessons.py::LessonsTest::test_lesson_03_shows_every_step` — `61edb50`
 - C7 — `docs/walkthrough/03-streaming.md`: one note removed — `tests/test_lessons.py::LessonsTest::test_lesson_03_shows_notes_check_schema_and_answers` — `61edb50`
 - C7 — `docs/lessons/03-streaming.md`: one question removed, from the answers file too — `tests/test_lessons.py::LessonsTest::test_lesson_03_shows_notes_check_schema_and_answers` — `4272e6f`
+
+CI:
+
+- Green on `phase-03-spec` at `89dfb08`, the approved spec: run 52025698614.
+- Green on `phase-03-spec` at `e12dace`, after build step 2: run 52028294263.
+- Green on `phase-03-spec` at `61edb50`, the first run with lesson 03: run 52029516172.
+- Green on `phase-03-spec` at `00b88a0`, after all reviews' fixes: run 52030513958.
+
+M1, size and cost: about 1,850 lines added since phase 2: 186 of code, 785 of tests and about 880 of lesson
+text and README, against an estimate of 1,500 (R37). The lesson text and the tests came out larger.
+
+| Date | Work | Hours | Commits | Agent runs | 5h usage | 7d usage |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-27 | spec, its review and approval | about 0.8 | `13c7c1e`..`89dfb08` | 1 spec writer (resumed once), 1 spec reviewer, 2 stand-ins | 13% to 27% | 0% to 2% |
+| 2026-12-27 | build steps 2-4, reviews, walk, fixes, close | about 1 | from `a6a1fb4` | 5 builders (2 resumed), 2 reviewers, 1 walker, 2 stand-ins | 27% to 43% | 2% to 4% |
+
+M2: with its independent parts side by side the whole gate takes 49 s, and G9 29 s of that; in CI, one
+part after the other, the gate takes 114 s.
+
+Review round: two parts, by Opus at high effort on work that Sonnet built:
+`audits/review-phase-03-code.md` (1 major, 5 minor) and `audits/review-phase-03-lesson.md` (1 major, 9
+minor). All are fixed. One known limit was seen after them: a diagram draws `stream cut by client` as
+an arrow from the agent; the label is right.
+
+J1: `audits/learner-walk-phase-03.md`. The learner reached the end, and every block printed what the
+lesson says. Seven findings, all fixed. All 7 answers were right, but the page had given some away; one
+*Check yourself* question is still recall.
+
+J2: waived, not passed (R36). The owner's words are A15's: "wherever you neeed my input , spawn two
+agents [...] assume they are both me". They were said about the session's questions in general, and the
+owner was not asked about this check on its own. **Lesson tested, the owner's understanding not
+checked.** Both agents answered all three questions rightly; parts of the answers had no line in the
+lesson, and those lines were added before the close. Evaluation: `audits/owner-check-phase-03.md`.
+
+J3: looked at on GitHub on 2026-12-27, at `00b88a0`, at desktop and mobile width. The diagram draws, with
+its seven connections named. Later changes did not touch it.

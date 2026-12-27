@@ -13,14 +13,15 @@ parameters, and gets back a result or an error. The
 
 ## Status
 
-Phases 0, 1 and 2 are closed. Phase 0 set up the pins, the reference agent, the conformance run and
+Phases 0 to 3 are closed. Phase 0 set up the pins, the reference agent, the conformance run and
 the gates. Phase 1 added [lesson 01](docs/lessons/01-first-message.md), a recorder that sits
 between a client and the agent, and a viewer for what was recorded.
 
 Phase 2 added [lesson 02](docs/lessons/02-task-lifecycle.md), which takes tasks through their
 states, from the first message to the end, and a check of every recorded frame against the
-protocol's own definition. Phase 3, streaming, is not closed yet. It adds
-[lesson 03](docs/lessons/03-streaming.md). Phase 3b, push notifications, comes next. The plan is in
+protocol's own definition. Phase 3 added
+[lesson 03](docs/lessons/03-streaming.md): a stream, a lost connection, and the way back. Phase 3b, push
+notifications and a client without an SDK, comes next. The plan is in
 [`specs/roadmap.md`](specs/roadmap.md).
 
 ## Setup

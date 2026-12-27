@@ -231,6 +231,11 @@ meanwhile is whole in it. Then come only the events for what happens from now on
 If the task had ended while you were away, `SubscribeToTask` would return the error of step 6 instead,
 `-32004`, and `GetTask` would give you the task with its whole result.
 
+So put the snapshot in place of what you have, and do not add the two together. And do not send your
+first message again to come back. With no `taskId` it starts a second task, which makes everything from
+the first piece on, while the first task stays as it is. This agent does that even if the `messageId`
+is the same.
+
 A status *message* is the note that can travel with a change of state. One that was sent while you
 were away may be lost:
 `spec:docs/specification.md` "MAY not receive all status update messages if the client is disconnected".
@@ -250,6 +255,12 @@ From the moment it opens, each gets the same events as the others:
 Leaving one does not touch the others:
 `spec:docs/specification.md` "Closing one stream MUST NOT affect other active streams for the same task".
 The events are the same. The moment at which each stream ends need not be.
+
+On this agent, a stream from `SubscribeToTask` stays open while the task waits for input. It does not
+matter which client then answers, or cancels the task. A message that another client sends is no event
+of its own here: the stream shows what the agent does with it, from `WORKING` to the end of the task,
+and `GetTask` shows the message itself in `history`. If any client cancels the task, each open stream gets
+a `statusUpdate` with `CANCELED` and ends.
 
 ### Step 5: fetch the task
 
